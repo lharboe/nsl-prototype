@@ -76,6 +76,18 @@ function App() {
     // Store the user message ID to hide it later after loading completes
     const userMessageId = userMessage.id
     
+    // Hide all previous AI response messages when a new user message is sent
+    setHiddenMessageIds(prev => {
+      const newSet = new Set(prev)
+      // Add all AI message IDs to the hidden set
+      messages.forEach(msg => {
+        if (msg.type === 'ai') {
+          newSet.add(msg.id)
+        }
+      })
+      return newSet
+    })
+    
 
 
     // Show AI loading state
@@ -113,7 +125,7 @@ function App() {
             data-message-id={message.id}
             className={`message ${message.type}-message`}
             style={{
-              opacity: message.type === 'user' && hiddenMessageIds.has(message.id) ? 0 : 1,
+              opacity: hiddenMessageIds.has(message.id) ? 0 : 1,
               transition: 'opacity 0.5s ease'
             }}
           >
