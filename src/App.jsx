@@ -97,11 +97,6 @@ function App() {
 
   return (
     <div className="chat-container">
-      <div className="chat-header">
-        <h1>AI Chat Interface</h1>
-        <p>Type anything and hit return to send</p>
-      </div>
-      
       <div className="messages-container">
         {messages.map((message) => (
           <div
