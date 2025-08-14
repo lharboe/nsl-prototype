@@ -171,7 +171,7 @@ transform: translate(-48px, 48px);
 .loading-indicator {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 8px;
   transition: all 0.5s ease;
   transform: scale(1);
   transform-origin: left center;
@@ -188,11 +188,9 @@ transform: translate(-48px, 48px);
 .loading-spinner {
   width: 20px;
   height: 20px;
-  border: 2px solid #e2e8f0;
-  border-top: 2px solid #667eea;
   border-radius: 50%;
-  animation: spin 1s linear infinite;
-
+  animation: spin 0.5s linear infinite;
+opacity: 0.6;
   /* Gradient border */
   background: conic-gradient(
     from 90deg,
@@ -202,10 +200,10 @@ transform: translate(-48px, 48px);
 
   /* Make only the border area visible */
   -webkit-mask: 
-    radial-gradient(farthest-side, transparent calc(100% - 3px), black calc(100% - 2px));
+    radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px));
   -webkit-mask-composite: destination-in;
   mask: 
-    radial-gradient(farthest-side, transparent calc(100% - 3px), black calc(100% - 2px));
+    radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px));
   mask-composite: intersect;}
 
 .completion-checkmark {
