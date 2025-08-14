@@ -9,6 +9,7 @@ function App() {
   const [loadingState, setLoadingState] = useState('working') // 'working', 'completed'
   const [workStartTime, setWorkStartTime] = useState(null)
   const [streamingMessage, setStreamingMessage] = useState(null)
+  const [hiddenMessageIds, setHiddenMessageIds] = useState(new Set())
   const messagesEndRef = useRef(null)
   const inputRef = useRef(null)
 
@@ -50,6 +51,8 @@ function App() {
         setMessages(prev => [...prev, finalMessage])
         setStreamingMessage(null)
         
+
+        
         // No need to animate AI message appearance since words are already animating
       }
     }, 50) // Stream one word every 150ms
@@ -70,6 +73,9 @@ function App() {
     setMessages(prev => [...prev, userMessage])
     setInputValue('')
     
+    // Store the user message ID to hide it later after loading completes
+    const userMessageId = userMessage.id
+    
 
 
     // Show AI loading state
@@ -79,6 +85,9 @@ function App() {
     
     // Simulate AI response after 2 seconds
     setTimeout(() => {
+      // Hide the specific user message when loading completes and AI starts responding
+      setHiddenMessageIds(prev => new Set([...prev, userMessageId]))
+      
       const aiResponseText = "All done! I've completed the analysis and here are the results you requested."
       
       // Start streaming the response
@@ -103,6 +112,10 @@ function App() {
             key={message.id}
             data-message-id={message.id}
             className={`message ${message.type}-message`}
+            style={{
+              opacity: message.type === 'user' && hiddenMessageIds.has(message.id) ? 0 : 1,
+              transition: 'opacity 0.5s ease'
+            }}
           >
             <div className="message-content">
               <div className="message-text">
