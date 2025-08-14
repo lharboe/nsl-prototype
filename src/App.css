@@ -20,10 +20,11 @@ body {
 .chat-container::before {
   content: '';
   position: absolute;
-  top: 0;
   left: 0;
   right: 0;
-  bottom: 0;
+
+bottom:0;
+  height: 200px; /* Fixed 200px height */
   filter: blur(40px);
   background: rgba(242, 241, 245, 0.75);
   z-index: -1;
@@ -42,7 +43,6 @@ body {
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
-  backdrop-filter: blur(20px);
   border-radius: 0; /* No rounded corners for full height */
 }
 
@@ -56,7 +56,6 @@ body {
   flex-direction: column;
   gap: 8px;
   justify-content: flex-end;
-  padding: 20px; /* Add some padding for better spacing */
 }
 
 /* .messages-container::-webkit-scrollbar {
