@@ -58,21 +58,55 @@ function App() {
     const streamInterval = setInterval(() => {
       if (currentIndex <= words.length) {
         const currentText = words.slice(0, currentIndex).join(' ')
-        setStreamingMessage({
-          id: Date.now() + 1,
-          type: 'ai',
+        
+        // Update the existing streaming message instead of creating a new one
+        setStreamingMessage(prev => prev ? {
+          ...prev,
           text: currentText,
           words: words.slice(0, currentIndex),
-          timestamp: new Date(),
-          workDuration: 2,
-          isStreaming: true
-        })
+          isStreaming: true,
+          isInitial: false // Remove initial flag when streaming starts
+        } : null)
+        
+        // Set initial height to 0 immediately when first word appears
+        if (currentIndex === 1) {
+          // Use setTimeout to ensure DOM is updated after setStreamingMessage
+          setTimeout(() => {
+            const streamingElement = document.querySelector('.streaming')
+            if (streamingElement) {
+              const messageContentElement = streamingElement.querySelector('.message-content')
+              if (messageContentElement) {
+                // Set initial height to 0 immediately
+                messageContentElement.style.height = '0px'
+                
+                // Force a reflow to ensure the height is applied
+                messageContentElement.offsetHeight
+              }
+            }
+          }, 0) // Use 0 delay to run as soon as possible after DOM update
+        }
         
         // Set up ResizeObserver after the first streaming message is created
         if (currentIndex === 1 && !resizeObserver) {
           setTimeout(() => {
             const streamingElement = document.querySelector('.streaming')
             if (streamingElement) {
+              const messageContentElement = streamingElement.querySelector('.message-content')
+              if (messageContentElement) {
+                // Animate to one line height
+                const lineHeight = parseInt(window.getComputedStyle(messageContentElement).lineHeight) || 24
+                gsap.to(messageContentElement, {
+                  height: lineHeight,
+                  duration: 0.2,
+                  ease: "power2.out",
+                  onComplete: () => {
+                    // Reset to auto height after animation
+                    // messageContentElement.style.height = 'auto'
+                    // messageContentElement.style.overflow = 'visible'
+                  }
+                })
+              }
+              
               const messageTextElement = streamingElement.querySelector('.message-text')
               if (messageTextElement) {
                 let lastHeight = 0
@@ -119,8 +153,15 @@ function App() {
           timestamp: new Date(),
           workDuration: 2
         }
-        setMessages(prev => [...prev, finalMessage])
-        setStreamingMessage(null)
+        // Instead of immediately setting streamingMessage to null
+        setTimeout(() => {
+          setMessages(prev => [...prev, finalMessage])
+
+          setStreamingMessage(null)
+          
+          // Now set loading state to completed since streaming is finished
+          setLoadingState('completed')
+        }, 1000) // Small delay to allow smooth transition
         
         // Clean up ResizeObserver when streaming completes
         if (resizeObserver) {
@@ -259,6 +300,16 @@ function App() {
     setLoadingState('working')
     setWorkStartTime(Date.now())
     
+    // Create AI message container immediately
+    const aiMessageContainer = {
+      id: Date.now() + 1,
+      type: 'ai',
+      text: '',
+      timestamp: new Date(),
+      isInitial: true // Flag to indicate this is the initial container
+    }
+    setStreamingMessage(aiMessageContainer)
+    
     // Set backing layer to match user message height when loading starts
     const chatContainer = document.querySelector('.chat-container')
     if (chatContainer) {
@@ -280,8 +331,8 @@ function App() {
       // Start streaming the response
       streamAIResponse(aiResponseText)
       
-      // Transition to completed state and keep it persistent
-      setLoadingState('completed')
+      // Don't set loading state to completed yet - keep it working until streaming finishes
+      // setLoadingState('completed')
     }, 2000)
   }
 
@@ -452,9 +503,15 @@ function App() {
             data-message-id={streamingMessage.id}
             className={`message ${streamingMessage.type}-message streaming`}
           >
-            <div className="message-content">
+            <div 
+              className="message-content"
+              style={{
+                height: streamingMessage.isInitial ? '0px' : '0px',
+                overflow: streamingMessage.isInitial ? 'hidden' : 'visible'
+              }}
+            >
               <div className="message-text">
-                {streamingMessage.words ? (
+                {streamingMessage.words && streamingMessage.words.length > 0 ? (
                   streamingMessage.words.map((word, index) => (
                     <span 
                       key={index} 
@@ -468,9 +525,9 @@ function App() {
                       {word}
                     </span>
                   ))
-                ) : (
+                ) : streamingMessage.text ? (
                   streamingMessage.text
-                )}
+                ) : null}
               </div>
             </div>
           </div>
