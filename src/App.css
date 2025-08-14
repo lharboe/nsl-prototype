@@ -96,7 +96,7 @@ transform: translate(-48px, 48px);
 }
 
 .message-content {
-  max-width: 70%;
+  max-width: 90%;
   position: relative;
   transition: all 0.3s ease;
 }
@@ -106,8 +106,8 @@ transform: translate(-48px, 48px);
 .user-message .message-content {
   color: #1e293b;
   background: white;
-  padding: 4px 12px;
-  border-radius: 20px;
+  padding: 6px 12px;
+  border-radius: 16px;
 
 }
 
@@ -117,7 +117,7 @@ transform: translate(-48px, 48px);
 
 .message-text {
   font-size: 1rem;
-  line-height: 1.5;
+  line-height: 1.4;
   word-wrap: break-word;
 }
 
@@ -229,6 +229,95 @@ opacity: 0.6;
 
 .loading-indicator.completed .loading-text {
   color: rgba(0,0,0,0.5);
+}
+
+/* Chat Toolbar */
+.chat-toolbar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) scale(var(--toolbar-scale, 0.3));
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  z-index: 10;
+  padding: 8px 16px;
+  border-radius: 50px;
+  background: white;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.chat-toolbar.expanded {
+  --toolbar-scale: 1;
+  background: transparent;
+  box-shadow: none;
+  bottom: 60px;
+
+}
+
+
+.chat-toolbar.collapsed {
+  --toolbar-scale: 0.3;
+  background: white;
+  bottom: 28px;
+
+box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.12);
+
+}
+
+.toolbar-item {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.item-label {
+  transition: opacity 0.3s ease;
+}
+
+/* Colored backgrounds for first three items when collapsed */
+.chat-toolbar.collapsed .toolbar-item:nth-child(1) {
+  background: #FFBE3F;
+}
+
+.chat-toolbar.collapsed .toolbar-item:nth-child(2) {
+  background: #5873F6;
+}
+
+.chat-toolbar.collapsed .toolbar-item:nth-child(3) {
+  background: #16B18C;
+}
+
+/* Item label opacity control */
+.chat-toolbar.collapsed .item-label {
+  opacity: 0;
+}
+
+.chat-toolbar.expanded .item-label {
+  opacity: 1;
+}
+
+/* All items have white backgrounds when expanded */
+.chat-toolbar.expanded .toolbar-item {
+  background: white !important;
+  box-shadow: nonel
+}
+
+.chat-toolbar.collapsed .toolbar-item {
+  box-shadow: none;
+}
+
+.toolbar-item:hover {
+  transform: translateY(-2px);
 }
 
 /* Input form */

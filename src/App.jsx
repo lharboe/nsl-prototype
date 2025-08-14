@@ -10,6 +10,7 @@ function App() {
   const [workStartTime, setWorkStartTime] = useState(null)
   const [streamingMessage, setStreamingMessage] = useState(null)
   const [hiddenMessageIds, setHiddenMessageIds] = useState(new Set())
+  const [isToolbarExpanded, setIsToolbarExpanded] = useState(true)
   const messagesEndRef = useRef(null)
   const inputRef = useRef(null)
 
@@ -51,6 +52,9 @@ function App() {
         setMessages(prev => [...prev, finalMessage])
         setStreamingMessage(null)
         
+        // Hide toolbar when AI finishes responding
+        setIsToolbarExpanded(false)
+        
         // Measure and print the sum of AI message height + last user message height
         setTimeout(() => {
           const aiMessageElement = document.querySelector(`[data-message-id="${finalMessage.id}"]`)
@@ -71,10 +75,11 @@ function App() {
             const totalHeight = aiHeight + userHeight + 104
             console.log(`AI message height: ${aiHeight}px + User message height: ${userHeight}px = Total: ${totalHeight}px`)
             
-            // Set the backing layer height to match the combined message heights
+            // Second adjustment: Set backing layer height to AI message height only
             const chatContainer = document.querySelector('.chat-container')
             if (chatContainer) {
-              chatContainer.style.setProperty('--backing-layer-height', `${totalHeight}px`)
+              chatContainer.style.setProperty('--backing-layer-height', `${aiHeight + 104}px`)
+              console.log(`Second adjustment - AI message height: ${aiHeight}px + 104px = ${aiHeight + 104}px`)
             }
           } else {
             console.log('Could not find one or both elements')
@@ -101,6 +106,9 @@ function App() {
     setMessages(prev => [...prev, userMessage])
     setInputValue('')
     
+    // Hide toolbar when user sends message
+    setIsToolbarExpanded(false)
+    
     // Store the user message ID to hide it later after loading completes
     const userMessageId = userMessage.id
     
@@ -115,6 +123,19 @@ function App() {
       })
       return newSet
     })
+    
+    // First adjustment: Set backing layer height to user message height
+    setTimeout(() => {
+      const userMessageElement = document.querySelector(`[data-message-id="${userMessage.id}"]`)
+      if (userMessageElement) {
+        const userHeight = userMessageElement.offsetHeight
+        const chatContainer = document.querySelector('.chat-container')
+        if (chatContainer) {
+          chatContainer.style.setProperty('--backing-layer-height', `${userHeight + 104}px`)
+          console.log(`First adjustment - User message height: ${userHeight}px + 104px = ${userHeight + 104}px`)
+        }
+      }
+    }, 100) // Small delay to ensure DOM is updated
     
 
 
@@ -153,7 +174,7 @@ function App() {
             data-message-id={message.id}
             className={`message ${message.type}-message`}
             style={{
-              opacity: hiddenMessageIds.has(message.id) ? 0.4 : 1,
+              opacity: hiddenMessageIds.has(message.id) ? 0 : 1,
               transition: 'opacity 0.5s ease'
             }}
           >
@@ -233,6 +254,58 @@ function App() {
         )}
         
         <div ref={messagesEndRef} />
+      </div>
+      
+      {/* Chat Toolbar */}
+      <div 
+        className={`chat-toolbar ${isToolbarExpanded ? 'expanded' : 'collapsed'}`} 
+        onClick={() => {
+          const newExpandedState = !isToolbarExpanded
+          setIsToolbarExpanded(newExpandedState)
+          
+          // GSAP bounce animation when expanding
+          if (newExpandedState) {
+            const toolbarItems = document.querySelectorAll('.toolbar-item')
+            const tl = gsap.timeline()
+            
+            // Create staggered bounce for each item with bounce then settle in arc
+            toolbarItems.forEach((item, index) => {
+              const totalItems = toolbarItems.length
+              const normalizedIndex = index / (totalItems - 1)
+              
+              // Bounce height
+              const bounceHeight = 25
+              const y = -bounceHeight * (1 - Math.pow(2 * normalizedIndex - 1, 2)) - 20
+              
+              // Final arc position (subtle)
+              const arcHeight = 8
+              const finalY = -arcHeight * (1 - Math.pow(2 * normalizedIndex - 1, 2))
+              
+              tl.to(item, 0.02, {
+                transformOrigin: "50% 100%",
+                scaleY: 1,
+                yoyo: true,
+                repeat: 1
+              }, index * 0.05)
+              .to(item, 0.15, {
+                y: y, // Bounce in arc
+                ease: "circ.out",
+                yoyo: true,
+                repeat: 1
+              }, index * 0.05)
+              .to(item, 0.2, {
+                y: finalY, // Settle in subtle arc
+                ease: "power2.out"
+              }, index * 0.05 + 0.3) // Start after bounce completes
+            })
+          }
+        }}
+      >
+        <div className="toolbar-item"><span className="item-label">🎨</span></div>
+        <div className="toolbar-item"><span className="item-label">✏️</span></div>
+        <div className="toolbar-item"><span className="item-label">🔍</span></div>
+        <div className="toolbar-item"><span className="item-label">💾</span></div>
+        <div className="toolbar-item"><span className="item-label">⚙️</span></div>
       </div>
       
       <form onSubmit={handleSubmit} className="input-form">
