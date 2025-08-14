@@ -25,6 +25,9 @@ function App() {
     const words = fullText.split(' ')
     let currentIndex = 0
     
+    // Create a ResizeObserver to watch the streaming message height changes
+    let resizeObserver = null
+    
     const streamInterval = setInterval(() => {
       if (currentIndex <= words.length) {
         const currentText = words.slice(0, currentIndex).join(' ')
@@ -37,6 +40,27 @@ function App() {
           workDuration: 2,
           isStreaming: true
         })
+        
+        // Set up ResizeObserver after the first streaming message is created
+        if (currentIndex === 1 && !resizeObserver) {
+          setTimeout(() => {
+            const streamingElement = document.querySelector('.streaming')
+            if (streamingElement) {
+              resizeObserver = new ResizeObserver((entries) => {
+                for (const entry of entries) {
+                  const newHeight = entry.contentRect.height
+                  // Update backing layer height in real-time as AI message grows
+                  const chatContainer = document.querySelector('.chat-container')
+                  if (chatContainer) {
+                    chatContainer.style.setProperty('--backing-layer-height', `${newHeight + 104}px`)
+                  }
+                }
+              })
+              resizeObserver.observe(streamingElement)
+            }
+          }, 50) // Small delay to ensure DOM is updated
+        }
+        
         currentIndex++
       } else {
         clearInterval(streamInterval)
@@ -50,6 +74,12 @@ function App() {
         }
         setMessages(prev => [...prev, finalMessage])
         setStreamingMessage(null)
+        
+        // Clean up ResizeObserver when streaming completes
+        if (resizeObserver) {
+          resizeObserver.disconnect()
+          resizeObserver = null
+        }
         
         // Measure and print the sum of AI message height + last user message height
         setTimeout(() => {
@@ -71,10 +101,10 @@ function App() {
             const totalHeight = aiHeight + userHeight + 104
             console.log(`AI message height: ${aiHeight}px + User message height: ${userHeight}px = Total: ${totalHeight}px`)
             
-            // Set the backing layer height to match the combined message heights
+            // Set the backing layer height to match the AI message height
             const chatContainer = document.querySelector('.chat-container')
             if (chatContainer) {
-              chatContainer.style.setProperty('--backing-layer-height', `${totalHeight}px`)
+              chatContainer.style.setProperty('--backing-layer-height', `${aiHeight + 104}px`)
             }
           } else {
             console.log('Could not find one or both elements')
@@ -104,6 +134,29 @@ function App() {
     // Store the user message ID to hide it later after loading completes
     const userMessageId = userMessage.id
     
+    // Set up ResizeObserver to watch the user message height changes
+    setTimeout(() => {
+      const userMessageElement = document.querySelector(`[data-message-id="${userMessage.id}"]`)
+      if (userMessageElement) {
+        const userResizeObserver = new ResizeObserver((entries) => {
+          for (const entry of entries) {
+            const newHeight = entry.contentRect.height
+            // Update backing layer height to match user message height
+            const chatContainer = document.querySelector('.chat-container')
+            if (chatContainer) {
+              chatContainer.style.setProperty('--backing-layer-height', `${newHeight + 104}px`)
+            }
+          }
+        })
+        userResizeObserver.observe(userMessageElement)
+        
+        // Clean up user message ResizeObserver when AI starts responding
+        setTimeout(() => {
+          userResizeObserver.disconnect()
+        }, 2000) // Clean up after 2s when AI starts
+      }
+    }, 50) // Small delay to ensure DOM is updated
+    
     // Hide all previous AI response messages when a new user message is sent
     setHiddenMessageIds(prev => {
       const newSet = new Set(prev)
@@ -122,6 +175,17 @@ function App() {
     setIsLoading(true)
     setLoadingState('working')
     setWorkStartTime(Date.now())
+    
+    // Set backing layer to match user message height when loading starts
+    const chatContainer = document.querySelector('.chat-container')
+    if (chatContainer) {
+      const userMessageElement = document.querySelector(`[data-message-id="${userMessage.id}"]`)
+      if (userMessageElement) {
+        const userHeight = userMessageElement.offsetHeight
+        chatContainer.style.setProperty('--backing-layer-height', `${userHeight + 104}px`)
+      }
+      chatContainer.style.setProperty('--backing-layer-opacity', '1')
+    }
     
     // Simulate AI response after 2 seconds
     setTimeout(() => {
@@ -153,7 +217,7 @@ function App() {
             data-message-id={message.id}
             className={`message ${message.type}-message`}
             style={{
-              opacity: hiddenMessageIds.has(message.id) ? 0.4 : 1,
+              opacity: hiddenMessageIds.has(message.id) ? 0 : 1,
               transition: 'opacity 0.5s ease'
             }}
           >
@@ -212,23 +276,31 @@ function App() {
           </div>
         )}
         
-        {/* Persistent completion state */}
-        {loadingState === 'completed' && (
+        {/* Single loading indicator that transitions between states */}
+        {(isLoading || loadingState === 'completed') && (
           <div className="ai-loading">
-            <div className="loading-indicator completed">
-              <div className="completion-checkmark">✓</div>
-              <span className="loading-text">Worked for 2s</span>
+            <div className={`loading-indicator ${loadingState === 'completed' ? 'completed' : 'working'}`}>
+              {loadingState === 'completed' ? (
+                <>
+                  <div className="completion-checkmark">✓</div>
+                  <span className="loading-text">Worked for 2s</span>
+                </>
+              ) : (
+                <>
+                  <div className="loading-spinner"></div>
+                  <span className="loading-text">Working…</span>
+                </>
+              )}
             </div>
-          </div>
-        )}
-        
-        {/* Working state only shows when actually working */}
-        {isLoading && loadingState === 'working' && (
-          <div className="ai-loading">
-            <div className="loading-indicator working">
-              <div className="loading-spinner"></div>
-              <span className="loading-text">Working…</span>
-            </div>
+            
+            {/* Action buttons only show when completed */}
+            {loadingState === 'completed' && (
+              <div className="completion-actions">
+                <button className="action-pill">Undo This</button>
+                <button className="action-pill">Like</button>
+                <button className="action-pill">Dislike</button>
+              </div>
+            )}
           </div>
         )}
         

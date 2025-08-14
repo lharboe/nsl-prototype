@@ -22,7 +22,8 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  height: var(--backing-layer-height, 200px); /* Dynamic height with fallback */
+  height: var(--backing-layer-height, 0px); /* Start at 0 height */
+  opacity: var(--backing-layer-opacity, 0); /* Start at 0 opacity */
   /* filter: blur(40px); */
   background: rgba(242, 241, 245, 0.75);
   backdrop-filter: blur(40px);
@@ -33,7 +34,6 @@ body {
     box-sizing: content-box; /* default */
     width: 500px;
 transform: translate(-48px, 48px);
-  transition: height 0.5s ease; /* Smooth height transition */
 }
 
 /* Chat container */
@@ -93,12 +93,13 @@ transform: translate(-48px, 48px);
 
 .ai-message {
   justify-content: flex-start;
+  transition: height 0.3s ease;
 }
 
 .message-content {
   max-width: 70%;
   position: relative;
-  transition: all 0.3s ease;
+  transition: all 0.3s ease, height 0.3s ease;
 }
 
 
@@ -173,7 +174,7 @@ transform: translate(-48px, 48px);
   display: flex;
   align-items: center;
   gap: 8px;
-  transition: all 0.5s ease;
+  transition: all 0.2s ease;
   transform: scale(1);
   transform-origin: left center;
 }
@@ -191,7 +192,7 @@ transform: translate(-48px, 48px);
   height: 20px;
   border-radius: 50%;
   animation: spin 0.5s linear infinite;
-opacity: 0.6;
+  opacity: 0.6;
   /* Gradient border */
   background: conic-gradient(
     from 90deg,
@@ -205,7 +206,9 @@ opacity: 0.6;
   -webkit-mask-composite: destination-in;
   mask: 
     radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px));
-  mask-composite: intersect;}
+  mask-composite: intersect;
+  transition: all 0.3s ease;
+}
 
 .completion-checkmark {
   width: 20px;
@@ -218,6 +221,35 @@ opacity: 0.6;
   font-size: 14px;
   font-weight: bold;
   animation: checkmarkAppear 0.4s ease-out;
+  transition: all 0.3s ease;
+}
+
+.completion-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.action-pill {
+  height: 16px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0);
+  color: #333;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 4px 8px 4px 6px;
+align-items: center;
+gap: 4px;
+}
+
+.action-pill:hover {
+  background: rgba(0, 0, 0, 0.08);
 }
 
 .loading-text {
