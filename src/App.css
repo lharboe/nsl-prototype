@@ -22,7 +22,7 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  height: 200px; /* Fixed 200px height */
+  height: var(--backing-layer-height, 200px); /* Dynamic height with fallback */
   /* filter: blur(40px); */
   background: rgba(242, 241, 245, 0.75);
   backdrop-filter: blur(40px);
@@ -33,6 +33,7 @@ body {
     box-sizing: content-box; /* default */
     width: 500px;
 transform: translate(-48px, 48px);
+  transition: height 0.5s ease; /* Smooth height transition */
 }
 
 /* Chat container */

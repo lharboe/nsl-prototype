@@ -51,7 +51,35 @@ function App() {
         setMessages(prev => [...prev, finalMessage])
         setStreamingMessage(null)
         
-
+        // Measure and print the sum of AI message height + last user message height
+        setTimeout(() => {
+          const aiMessageElement = document.querySelector(`[data-message-id="${finalMessage.id}"]`)
+          
+          // Find the last user message more reliably
+          const allUserMessages = document.querySelectorAll('.user-message')
+          const lastUserMessageElement = allUserMessages[allUserMessages.length - 1]
+          
+          console.log('Debug - Found elements:', {
+            aiMessage: aiMessageElement,
+            userMessages: allUserMessages.length,
+            lastUserMessage: lastUserMessageElement
+          })
+          
+          if (aiMessageElement && lastUserMessageElement) {
+            const aiHeight = aiMessageElement.offsetHeight
+            const userHeight = lastUserMessageElement.offsetHeight
+            const totalHeight = aiHeight + userHeight + 104
+            console.log(`AI message height: ${aiHeight}px + User message height: ${userHeight}px = Total: ${totalHeight}px`)
+            
+            // Set the backing layer height to match the combined message heights
+            const chatContainer = document.querySelector('.chat-container')
+            if (chatContainer) {
+              chatContainer.style.setProperty('--backing-layer-height', `${totalHeight}px`)
+            }
+          } else {
+            console.log('Could not find one or both elements')
+          }
+        }, 100) // Small delay to ensure DOM is updated
         
         // No need to animate AI message appearance since words are already animating
       }
@@ -125,7 +153,7 @@ function App() {
             data-message-id={message.id}
             className={`message ${message.type}-message`}
             style={{
-              opacity: hiddenMessageIds.has(message.id) ? 0 : 1,
+              opacity: hiddenMessageIds.has(message.id) ? 0.4 : 1,
               transition: 'opacity 0.5s ease'
             }}
           >
