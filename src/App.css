@@ -24,26 +24,26 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-    filter: blur(40px);
+  filter: blur(40px);
   background: rgba(242, 241, 245, 0.75);
   z-index: -1;
-  border-radius: 20px 20px 0 0;
+  border-radius: 0; /* No rounded corners for full height */
 }
 
 /* Chat container */
 .chat-container {
   max-width: 800px;
   margin: 0 auto;
-  height: 500px;
-  width:500px;
+  width: 500px;
+  height: 100vh; /* Full window height */
   position: fixed;
-  bottom: 12px;
+  top: 0; /* Start from top of screen */
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   backdrop-filter: blur(20px);
-  border-radius: 20px 20px 0 0;
+  border-radius: 0; /* No rounded corners for full height */
 }
 
 
@@ -56,6 +56,7 @@ body {
   flex-direction: column;
   gap: 8px;
   justify-content: flex-end;
+  padding: 20px; /* Add some padding for better spacing */
 }
 
 /* .messages-container::-webkit-scrollbar {
