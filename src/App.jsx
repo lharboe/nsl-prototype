@@ -24,6 +24,30 @@ function App() {
     scrollToBottom()
   }, [messages, streamingMessage])
 
+  // Get the most recent user and AI messages for the HUD
+  const getRecentMessages = () => {
+    const recentMessages = []
+    
+    // Get the most recent user message
+    const userMessages = messages.filter(msg => msg.type === 'user')
+    if (userMessages.length > 0) {
+      const lastUserMessage = userMessages[userMessages.length - 1]
+      recentMessages.push(lastUserMessage)
+      
+      // Only show AI message if it's newer than the last user message
+      const aiMessages = messages.filter(msg => msg.type === 'ai')
+      if (aiMessages.length > 0) {
+        const lastAIMessage = aiMessages[aiMessages.length - 1]
+        // Only show AI message if it came after the last user message
+        if (lastAIMessage.timestamp > lastUserMessage.timestamp) {
+          recentMessages.push(lastAIMessage)
+        }
+      }
+    }
+    
+    return recentMessages
+  }
+
   const streamAIResponse = (fullText) => {
     const words = fullText.split(' ')
     let currentIndex = 0
@@ -49,17 +73,37 @@ function App() {
           setTimeout(() => {
             const streamingElement = document.querySelector('.streaming')
             if (streamingElement) {
-              resizeObserver = new ResizeObserver((entries) => {
-                for (const entry of entries) {
-                  const newHeight = entry.contentRect.height
-                  // Update backing layer height in real-time as AI message grows
-                  const chatContainer = document.querySelector('.chat-container')
-                  if (chatContainer) {
-                    chatContainer.style.setProperty('--backing-layer-height', `${newHeight + 104}px`)
+              const messageTextElement = streamingElement.querySelector('.message-text')
+              if (messageTextElement) {
+                let lastHeight = 0
+                resizeObserver = new ResizeObserver((entries) => {
+                  for (const entry of entries) {
+                    const currentHeight = entry.contentRect.height
+                    const messageContentElement = streamingElement.querySelector('.message-content')
+                    
+                    console.log('ResizeObserver:', { currentHeight, lastHeight, willAnimate: currentHeight !== lastHeight })
+                    
+                    // Animate message-content height when message-text height changes
+                    if (currentHeight !== lastHeight && messageContentElement) {
+                      // Animate the message-content height smoothly
+                      gsap.to(messageContentElement, {
+                        height: currentHeight,
+                        duration: 0.2,
+                        ease: "power2.out"
+                      })
+                      
+                      // Update backing layer height to match the new height
+                      const chatContainer = document.querySelector('.chat-container')
+                      if (chatContainer) {
+                        chatContainer.style.setProperty('--backing-layer-height', `${currentHeight + 104}px`)
+                      }
+                      
+                      lastHeight = currentHeight
+                    }
                   }
-                }
-              })
-              resizeObserver.observe(streamingElement)
+                })
+                resizeObserver.observe(messageTextElement)
+              }
             }
           }, 50) // Small delay to ensure DOM is updated
         }
@@ -231,7 +275,7 @@ function App() {
       // Hide the specific user message when loading completes and AI starts responding
       setHiddenMessageIds(prev => new Set([...prev, userMessageId]))
       
-      const aiResponseText = "All done! I've completed the analysis and here are the results you requested."
+      const aiResponseText = "All done! I've completed the analysis and here are the results you requested. Hello how are you? My name is billy bob and I'm an AI and I love life and living every day to the fullest."
       
       // Start streaming the response
       streamAIResponse(aiResponseText)
@@ -288,7 +332,9 @@ function App() {
         </div>
       )}
       
-      <div className={`messages-container ${isContentVisible ? 'visible' : 'hidden'}`}>
+      {/* Hidden transcript container - contains full chat history */}
+      {/* 
+      <div className="transcript-container">
         {messages.map((message) => (
           <div
             key={message.id}
@@ -341,7 +387,66 @@ function App() {
           </div>
         ))}
         
-        {/* Streaming message */}
+        <div ref={messagesEndRef} />
+      </div>
+      */}
+
+      {/* Chat HUD container - shows only recent messages and loading state */}
+      <div className="chat-hud-container">
+        {/* Show only the most recent user and AI messages */}
+        {getRecentMessages().map((message) => (
+          <div
+            key={`hud-${message.id}`}
+            data-message-id={message.id}
+            className={`message ${message.type}-message`}
+            style={{
+              opacity: hiddenMessageIds.has(message.id) ? 0 : 1,
+              transition: 'opacity 0.5s ease'
+            }}
+            ref={(el) => {
+              // Animate user messages that are newly added
+              if (el && message.type === 'user' && message.id === lastUserMessageId) {
+                // Set initial state immediately
+                el.style.transform = 'translateY(100vh)'
+                el.style.opacity = '0'
+                
+                // Animate to final state
+                requestAnimationFrame(() => {
+                  gsap.to(el, {
+                    y: 0,
+                    opacity: 1,
+                    duration: 0.6,
+                    ease: "power2.out"
+                  })
+                })
+              }
+            }}
+          >
+            <div className="message-content">
+              <div className="message-text">
+                {message.type === 'ai' && message.words ? (
+                  message.words.map((word, index) => (
+                    <span 
+                      key={index} 
+                      className="word"
+                      style={{ 
+                        animationDelay: `${index * 0.05}s`,
+                        opacity: 0,
+                        animation: 'wordFadeIn 0.05s ease-out forwards'
+                      }}
+                    >
+                      {word}
+                    </span>
+                  ))
+                ) : (
+                  message.text
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+        
+        {/* Streaming message in HUD */}
         {streamingMessage && (
           <div
             data-message-id={streamingMessage.id}
@@ -366,13 +471,12 @@ function App() {
                 ) : (
                   streamingMessage.text
                 )}
-
               </div>
             </div>
           </div>
         )}
         
-        {/* Single loading indicator that transitions between states */}
+        {/* Loading indicator in HUD */}
         {(isLoading || loadingState === 'completed') && (
           <div className="ai-loading">
             <div className={`loading-indicator ${loadingState === 'completed' ? 'completed' : 'working'}`}>
@@ -399,8 +503,6 @@ function App() {
             )}
           </div>
         )}
-        
-        <div ref={messagesEndRef} />
       </div>
       
       {/* Chat Toolbar */}
