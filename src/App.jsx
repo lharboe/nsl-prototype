@@ -10,6 +10,9 @@ function App() {
   const [workStartTime, setWorkStartTime] = useState(null)
   const [streamingMessage, setStreamingMessage] = useState(null)
   const [hiddenMessageIds, setHiddenMessageIds] = useState(new Set())
+  const [isToolbarExpanded, setIsToolbarExpanded] = useState(true)
+  const [isContentVisible, setIsContentVisible] = useState(false)
+  const [lastUserMessageId, setLastUserMessageId] = useState(null)
   const messagesEndRef = useRef(null)
   const inputRef = useRef(null)
 
@@ -81,6 +84,9 @@ function App() {
           resizeObserver = null
         }
         
+        // Hide toolbar when AI finishes responding
+        setIsToolbarExpanded(false)
+        
         // Measure and print the sum of AI message height + last user message height
         setTimeout(() => {
           const aiMessageElement = document.querySelector(`[data-message-id="${finalMessage.id}"]`)
@@ -101,10 +107,11 @@ function App() {
             const totalHeight = aiHeight + userHeight + 104
             console.log(`AI message height: ${aiHeight}px + User message height: ${userHeight}px = Total: ${totalHeight}px`)
             
-            // Set the backing layer height to match the AI message height
+            // Second adjustment: Set backing layer height to AI message height only
             const chatContainer = document.querySelector('.chat-container')
             if (chatContainer) {
               chatContainer.style.setProperty('--backing-layer-height', `${aiHeight + 104}px`)
+              console.log(`Second adjustment - AI message height: ${aiHeight}px + 104px = ${aiHeight + 104}px`)
             }
           } else {
             console.log('Could not find one or both elements')
@@ -130,6 +137,25 @@ function App() {
 
     setMessages(prev => [...prev, userMessage])
     setInputValue('')
+    
+    // Set the last user message ID for animation
+    setLastUserMessageId(userMessage.id)
+    
+    // Show content when user sends message
+    setIsContentVisible(true)
+    
+    // Animate backing layer height and width when showing content
+    setTimeout(() => {
+      const chatContainer = document.querySelector('.chat-container')
+      if (chatContainer) {
+        // Reset to full height and width after content becomes visible
+        chatContainer.style.setProperty('--backing-layer-height', '100vh')
+        chatContainer.style.setProperty('--backing-layer-width', '500px')
+      }
+    }, 100) // Small delay to ensure content is visible first
+    
+    // Hide toolbar when user sends message
+    setIsToolbarExpanded(false)
     
     // Store the user message ID to hide it later after loading completes
     const userMessageId = userMessage.id
@@ -168,6 +194,19 @@ function App() {
       })
       return newSet
     })
+    
+    // First adjustment: Set backing layer height to user message height
+    setTimeout(() => {
+      const userMessageElement = document.querySelector(`[data-message-id="${userMessage.id}"]`)
+      if (userMessageElement) {
+        const userHeight = userMessageElement.offsetHeight
+        const chatContainer = document.querySelector('.chat-container')
+        if (chatContainer) {
+          chatContainer.style.setProperty('--backing-layer-height', `${userHeight + 104}px`)
+          console.log(`First adjustment - User message height: ${userHeight}px + 104px = ${userHeight + 104}px`)
+        }
+      }
+    }, 100) // Small delay to ensure DOM is updated
     
 
 
@@ -208,9 +247,48 @@ function App() {
     }
   }
 
+  // Handle clicks outside toolbar to collapse it
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (isToolbarExpanded) {
+        const toolbar = document.querySelector('.chat-toolbar')
+        const inputContainer = document.querySelector('.input-container')
+        
+        // Check if click is outside toolbar and not on input container
+        if (toolbar && !toolbar.contains(event.target) && 
+            inputContainer && !inputContainer.contains(event.target)) {
+          setIsToolbarExpanded(false)
+        }
+      }
+    }
+
+    document.addEventListener('click', handleClickOutside)
+    return () => document.removeEventListener('click', handleClickOutside)
+  }, [isToolbarExpanded])
+
   return (
-    <div className="chat-container">
-      <div className="messages-container">
+    <div className={`chat-container ${isToolbarExpanded ? 'toolbar-expanded' : ''} ${isContentVisible ? 'content-visible' : ''}`}>
+      {/* Close Button Container */}
+      {isContentVisible && (
+        <div className="close-button-container">
+          <button className="close-button" onClick={() => {
+            // Animate backing layer to 20px height and 200px width before hiding content
+            const chatContainer = document.querySelector('.chat-container')
+            if (chatContainer) {
+              chatContainer.style.setProperty('--backing-layer-height', '20px')
+              chatContainer.style.setProperty('--backing-layer-width', '200px')
+              // Wait for animation to complete, then hide content
+              setTimeout(() => {
+                setIsContentVisible(false)
+              }, 300) // Match the CSS transition duration
+            }
+          }}>
+            ×
+          </button>
+        </div>
+      )}
+      
+      <div className={`messages-container ${isContentVisible ? 'visible' : 'hidden'}`}>
         {messages.map((message) => (
           <div
             key={message.id}
@@ -219,6 +297,24 @@ function App() {
             style={{
               opacity: hiddenMessageIds.has(message.id) ? 0 : 1,
               transition: 'opacity 0.5s ease'
+            }}
+            ref={(el) => {
+              // Animate user messages that are newly added
+              if (el && message.type === 'user' && message.id === lastUserMessageId) {
+                // Set initial state immediately
+                el.style.transform = 'translateY(100vh)'
+                el.style.opacity = '0'
+                
+                // Animate to final state
+                requestAnimationFrame(() => {
+                  gsap.to(el, {
+                    y: 0,
+                    opacity: 1,
+                    duration: 0.6,
+                    ease: "power2.out"
+                  })
+                })
+              }
             }}
           >
             <div className="message-content">
@@ -307,6 +403,58 @@ function App() {
         <div ref={messagesEndRef} />
       </div>
       
+      {/* Chat Toolbar */}
+      <div 
+        className={`chat-toolbar ${isToolbarExpanded ? 'expanded' : 'collapsed'}`} 
+        onClick={() => {
+          const newExpandedState = !isToolbarExpanded
+          setIsToolbarExpanded(newExpandedState)
+          
+          // GSAP bounce animation when expanding
+          if (newExpandedState) {
+            const toolbarItems = document.querySelectorAll('.toolbar-item')
+            const tl = gsap.timeline()
+            
+            // Create staggered bounce for each item with bounce then settle in arc
+            toolbarItems.forEach((item, index) => {
+              const totalItems = toolbarItems.length
+              const normalizedIndex = index / (totalItems - 1)
+              
+              // Bounce height
+              const bounceHeight = 25
+              const y = -bounceHeight * (1 - Math.pow(2 * normalizedIndex - 1, 2)) - 20
+              
+              // Final arc position (subtle)
+              const arcHeight = 8
+              const finalY = -arcHeight * (1 - Math.pow(2 * normalizedIndex - 1, 2))
+              
+              tl.to(item, 0.02, {
+                transformOrigin: "50% 100%",
+                scaleY: 1,
+                yoyo: true,
+                repeat: 1
+              }, index * 0.05)
+              .to(item, 0.15, {
+                y: y, // Bounce in arc
+                ease: "circ.out",
+                yoyo: true,
+                repeat: 1
+              }, index * 0.05)
+              .to(item, 0.2, {
+                y: finalY, // Settle in subtle arc
+                ease: "power2.out"
+              }, index * 0.05 + 0.3) // Start after bounce completes
+            })
+          }
+        }}
+      >
+        <div className="toolbar-item"><span className="item-label">🎨</span></div>
+        <div className="toolbar-item"><span className="item-label">✏️</span></div>
+        <div className="toolbar-item"><span className="item-label">🔍</span></div>
+        <div className="toolbar-item"><span className="item-label">💾</span></div>
+        <div className="toolbar-item"><span className="item-label">⚙️</span></div>
+      </div>
+      
       <form onSubmit={handleSubmit} className="input-form">
         <div className="input-container">
           <input
@@ -315,7 +463,7 @@ function App() {
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyPress={handleKeyPress}
-            placeholder="Type your message here..."
+            placeholder="Ask me anything"
             className="message-input"
           />
           <button 
@@ -323,7 +471,9 @@ function App() {
             className="send-button"
             disabled={!inputValue.trim() || isLoading}
           >
-            Send
+            <svg width="12" height="14" viewBox="0 0 12 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M11.5412 6.04805C11.8334 5.70276 11.8112 5.19641 11.5039 4.87764L11.4387 4.81612L6.5637 0.691116C6.23792 0.415461 5.76008 0.415461 5.4343 0.691116L0.559304 4.81612C0.190985 5.12783 0.145078 5.67969 0.456765 6.04805C0.76848 6.41637 1.32034 6.46228 1.6887 6.15059L5.12522 3.24287V12.9834C5.12522 13.4659 5.51646 13.8571 5.999 13.8571C6.48156 13.8571 6.87278 13.4659 6.87278 12.9834V3.24287L10.3093 6.15059L10.3811 6.20479C10.7463 6.45496 11.2491 6.39325 11.5412 6.04805Z" fill="white" />
+            </svg>
           </button>
         </div>
       </form>
