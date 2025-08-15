@@ -1,34 +1,41 @@
 import { useState, useRef, useEffect } from 'react'
 import { gsap } from 'gsap'
+import { useGSAP } from '@gsap/react'
 import './App.css'
 
-// ChatFooter component with three states
+gsap.registerPlugin(useGSAP)
+
 const ChatFooter = ({ state }) => {
   const actionButtonsRef = useRef(null)
-  
-  useEffect(() => {
-    if (state === 'idle' && actionButtonsRef.current) {
-      // Small delay to ensure buttons are fully rendered
-      setTimeout(() => {
-        // Get all action pills
-        const actionPills = actionButtonsRef.current.querySelectorAll('.action-pill')
-        
-        if (actionPills.length > 0) {
-          // Animate buttons from hidden state to visible
-          gsap.to(actionPills, {
-            opacity: 1,
-            y: 0,
-            duration: 0.8,
-            ease: "circ.out",
-            stagger: 0.15
-          })
-        }
-      }, 100)
+
+  // Animate pills when entering idle
+  useGSAP(
+    () => {
+      if (state !== 'idle' || !actionButtonsRef.current) return
+
+      // target only the pills inside this footer instance
+      const pills = gsap.utils.toArray('.action-pill')
+
+      // ensure a clean starting point (avoid relying on arbitrary timeouts)
+      gsap.set(pills, { opacity: 0, y: 8 })
+
+      gsap.to(pills, {
+        opacity: 1,
+        y: 0,
+        duration: 0.8,
+        ease: 'circ.out',
+        stagger: 0.15
+      })
+    },
+    {
+      scope: actionButtonsRef,
+      dependencies: [state],
+      revertOnUpdate: true // auto-clean if state flips again
     }
-  }, [state])
-  
+  )
+
   if (state === 'hidden') return null
-  
+
   return (
     <div className={`chat-footer ${state}`}>
       <div className="loading-indicator">
@@ -44,7 +51,7 @@ const ChatFooter = ({ state }) => {
           </>
         )}
       </div>
-      
+
       {/* Action buttons only show when idle */}
       {state === 'idle' && (
         <div className="completion-actions" ref={actionButtonsRef}>
@@ -63,21 +70,208 @@ function App() {
   const [isLoading, setIsLoading] = useState(false)
   const [loadingState, setLoadingState] = useState('working') // 'working', 'completed'
   const [streamingMessage, setStreamingMessage] = useState(null)
-  const [hiddenMessageIds, setHiddenMessageIds] = useState(new Set())
   const [isToolbarExpanded, setIsToolbarExpanded] = useState(true)
   const [isContentVisible, setIsContentVisible] = useState(false)
   const [lastUserMessageId, setLastUserMessageId] = useState(null)
   const [footerState, setFooterState] = useState('hidden') // 'hidden', 'working', 'idle'
   const messagesEndRef = useRef(null)
   const inputRef = useRef(null)
+  const chatHUDRef = useRef(null)
+  
+  // Animation timeline refs
+  const tlScrimToUser = useRef(null)
+  const tlToolbarBounce = useRef(null)
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  // dynamic targets for scrim tween
+// dynamic targets resolved at play-time
+const targetScrimHeightRef = useRef(200) // default; will be updated before play
+const targetScrimWidthRef = useRef(500)  // default; will be updated before play
+
+// --- single animation scope & paused timelines ---
+const { contextSafe } = useGSAP(() => {
+
+    // Scrim adjusts to whatever height/width we set before play
+    tlScrimToUser.current = gsap
+      .timeline({ paused: true })
+      .to('.chat-scrim', {
+        height: () => `${targetScrimHeightRef.current}px`,
+        width: () => `${targetScrimWidthRef.current}px`,
+        duration: 0.8,
+        ease: 'elastic.out(1, 1.5)'
+      })
+
+    // Toolbar bounce flourish (expand-only by default)
+    tlToolbarBounce.current = gsap
+      .timeline({ paused: true })
+      .to('.toolbar-item', {
+        y: -20,
+        scale: 1.1,
+        duration: 0.3,
+        ease: 'back.out(1.7)',
+        stagger: 0.1
+      })
+      .to('.toolbar-item', {
+        y: 0,
+        scale: 1,
+        duration: 0.2,
+        ease: 'power2.out'
+      })
+  },
+  { scope: chatHUDRef }
+)
+
+// Animate the newest user message from the input field into place
+// Exact match of the old ref-callback animation for new user messages
+// Master timeline: animate new user message AND scrim in perfect sync
+// Build/Play a fresh master timeline per new user message (scrim + message together)
+useGSAP(
+  () => {
+    if (!lastUserMessageId) return
+    const scope = chatHUDRef.current
+    if (!scope) return
+
+    const el = scope.querySelector(
+      `[data-message-id="${lastUserMessageId}"].user-message`
+    )
+    if (!el || el.dataset.animated === 'true') return
+    el.dataset.animated = 'true'
+
+    // From input center → message center
+    const inputEl = inputRef.current
+    const msgRect = el.getBoundingClientRect()
+    const inpRect = inputEl ? inputEl.getBoundingClientRect() : msgRect
+    const startX = (inpRect.left + inpRect.width / 2) - (msgRect.left + msgRect.width / 2)
+    const startY = (inpRect.top + inpRect.height / 2) - (msgRect.top + msgRect.height / 2)
+
+    // Prime first frame to match your old behavior
+    const messageContent = el.querySelector('.message-content')
+
+    
+    if (messageContent) {
+      messageContent.style.width = '100%'
+      messageContent.style.transition = 'none'
+    }
+
+    const scrimEl = scope.querySelector('.chat-scrim')
+    if (!scrimEl) return
+
+    // Measure targets
+    const userHeight = el.offsetHeight || el.getBoundingClientRect().height
+    const targetHeight = Math.round(userHeight + 104)
+
+    // (optional) keep current width; or set a fixed width if you prefer
+    const targetWidth = 500
+
+    // One master timeline so everything starts together
+// ...inside your existing master timeline effect (the one triggered by lastUserMessageId)
+
+const tl = gsap.timeline()
+
+// 1) Scrim anim (unchanged)
+tl.to(scrimEl, {
+  height: targetHeight,
+  width: targetWidth,
+  duration: 0.8,
+  opacity: 1,
+  ease: 'elastic.out(2,0.9)'
+}, 1)
+
+// 2) Message enter (unchanged)
+tl.fromTo(el, {x: startX, y: startY, opacity: 0}, {
+  x: 0,
+  y: 0,
+  opacity: 1,
+  duration: 0.8,
+  ease: 'elastic.out(1,1.5)'
+}, 0)
+
+if (messageContent) {
+  tl.to(messageContent, {
+    width: 'auto',
+    duration: 0.6,
+    ease: 'elastic.out(1,5)',
+    onComplete: () => gsap.set(messageContent, { clearProps: 'width,transition' })
+  }, 0)
+}
+
+// 4) NEW: old AI messages exit, staggered, in the same timeline
+const oldAIs = gsap.utils.toArray(
+  scope.querySelectorAll('.message.ai-message:not(.streaming)')
+)
+
+// If you need to exclude a specific AI (e.g., the very last one you’ll handle elsewhere),
+// filter here, e.g. by dataset or a class you set.
+if (oldAIs.length) {
+  tl.fromTo(
+    oldAIs,
+    { y: 50, autoAlpha: 1 },
+    {
+      y: -50,
+      autoAlpha: 0,
+      duration: 0.8,                // match user message duration
+      ease: 'elastic.out(1,1.5)',   // match user message ease
+      stagger: 0.1,                 // slight cascade
+      onComplete: function () {
+        // const el = this.targets()[0]
+        // if (el && el.parentNode) {
+        //   el.parentNode.removeChild(el)
+        // }
+      }
+    },
+    0 // start at the same time as the message/scrim
+  )
+}
+
+  },
+  { scope: chatHUDRef, dependencies: [lastUserMessageId] }
+)
+
+
+// Build-and-play a fresh close timeline (scrim → 0/20, last AI → fade out)
+const closeChat = contextSafe(() => {
+  const scope = chatHUDRef.current
+  if (!scope) return
+
+  const scrimEl = scope.querySelector('.chat-scrim')
+  const lastAI = scope.querySelector('.message.ai-message:not(.streaming):last-of-type')
+
+  const tl = gsap.timeline()
+
+  // Fade the last AI response (if any)
+  if (lastAI) {
+    tl.to(lastAI, {
+      autoAlpha: 0,
+      y: -10,
+      duration: 0.25,
+      ease: 'power2.out'
+    }, 0)
   }
 
-  useEffect(() => {
-    scrollToBottom()
-  }, [messages, streamingMessage])
+  // Collapse the scrim to tiny chip
+  if (scrimEl) {
+    tl.to(scrimEl, {
+      height: 0,
+      width: 20,
+      duration: 0.2,
+      ease: 'power2.in'
+    }, 0)
+    tl.to(scrimEl, {
+      opacity: 0,
+      duration: 0.4,
+      ease: 'power2.in'
+    }, 0)
+  }
+
+  // (Optional) when closed, update UI state
+  tl.add(() => {
+    setFooterState('hidden')
+    setIsToolbarExpanded(false)
+    // If you hide the HUD content on close:
+    setIsContentVisible(false)
+  })
+})
+
+
 
   // Get recent messages for the HUD - show more conversation history
   const getRecentMessages = () => {
@@ -208,6 +402,25 @@ function App() {
           
           // Now set loading state to completed since streaming is finished
           setLoadingState('completed')
+
+          const scope = chatHUDRef.current
+          console.log('scope', scope)
+
+          if (scope && lastUserMessageId) {
+            const allUserMessages = scope.querySelectorAll('.user-message')
+            console.log('Found user messages to fade out:', allUserMessages.length)
+            allUserMessages.forEach((userEl, index) => {
+              console.log(`Fading out user message ${index}:`, userEl)
+              // Add a class to mark as hidden and use GSAP for smooth animation
+              userEl.classList.add('user-message-hidden')
+              gsap.to(userEl, {
+                autoAlpha: 0,
+                duration: 0.5,
+                ease: 'power1.out',
+                onComplete: () => console.log(`User message ${index} fade out complete`)
+              })
+            })
+          }
           
           // Set footer to idle state when streaming is completely finished
           setFooterState('idle')
@@ -277,7 +490,7 @@ function App() {
     setLastUserMessageId(userMessage.id)
     
     // Show content when user sends message
-    setIsContentVisible(true)
+    // setIsContentVisible(true)
     
     // Animate backing layer height and width when showing content
     setTimeout(() => {
@@ -295,124 +508,17 @@ function App() {
     // Store the user message ID to hide it later after loading completes
     const userMessageId = userMessage.id
     
-    // Set up ResizeObserver to watch the user message height changes
-    setTimeout(() => {
-      const userMessageElement = document.querySelector(`[data-message-id="${userMessage.id}"]`)
-      if (userMessageElement) {
-        // Animate chat-scrim to match user message height
-        const chatScrim = document.querySelector('.chat-scrim')
-        if (chatScrim) {
-          const userHeight = userMessageElement.offsetHeight
-          gsap.to(chatScrim, {
-            height: userHeight + 104,
-            duration: 0.8, // Match user message animation duration
-            ease: "elastic.out(1,1.5)", // Match user message animation ease
-          })
-        }
-      }
-    }, 50) // Small delay to ensure DOM is updated
+
+
     
-    // Animate old AI responses up to make room for new user message
-    const oldAIMessages = document.querySelectorAll('.message.ai-message:not([data-message-id="' + userMessage.id + '"]):not(.streaming)')
-    oldAIMessages.forEach((aiMessage, index) => {
-      // Move the old AI message from 50px down to normal position
-      gsap.fromTo(aiMessage, {
-        y: 50
-      }, {
-        y: -50,
-        opacity: 0,
-        duration: 0.8, // Match user message animation duration
-        ease: "elastic.out(1,1.5)", // Match user message animation ease
-        delay: index * 0.1, // Stagger the animation slightly
-        onComplete: () => {
-          // Remove the div after animation completes, with comprehensive safety checks
-          try {
-            if (aiMessage && 
-                aiMessage.parentNode && 
-                aiMessage.parentNode.contains(aiMessage) && 
-                document.body.contains(aiMessage)) {
-              aiMessage.remove()
-            }
-          } catch (error) {
-            console.warn('Could not remove AI message:', error)
-          }
-        }
-      })
-      
-      // // Turn the message-content background green
-      // const messageContent = aiMessage.querySelector('.message-content')
-      // if (messageContent) {
-      //   gsap.to(messageContent, {
-      //     backgroundColor: '#10b981', // Green color
-      //     color: 'white',
-      //     duration: 0.8, // Match user message animation duration
-      //     ease: "elastic.out(1,1.5)", // Match user message animation ease
-      //     delay: index * 0.1
-      //   })
-      // }
-    })
-    
-    // Scale down and remove the last AI message
-    setTimeout(() => {
-      const lastAIMessage = document.querySelector('.message.ai-message:last-of-type')
-      console.log('Found last AI message:', lastAIMessage)
-      if (lastAIMessage) {
-        console.log('Starting green animation on:', lastAIMessage)
-        // First turn the last AI message green to indicate completion
-        gsap.to(lastAIMessage, {
-          backgroundColor: '#10b981', // Green color
-          color: 'white',
-          duration: 0.3,
-          ease: "power2.out",
-          overwrite: true // Override any existing animations
-        })
-        
-        // Also animate the message-content inside to ensure it changes
-        const messageContent = lastAIMessage.querySelector('.message-content')
-        if (messageContent) {
-          console.log('Animating message-content to green')
-          gsap.to(messageContent, {
-            backgroundColor: '#10b981',
-            color: 'white',
-            duration: 0.3,
-            ease: "power2.out",
-            overwrite: true
-          })
-        }
-        
-        // Then scale down and fade out after a brief delay
-        setTimeout(() => {
-          gsap.to(lastAIMessage, {
-            scale: 0.8,
-            opacity: 0,
-            duration: 0.4,
-            ease: "power2.out",
-            onComplete: () => {
-              // Remove the element from DOM after animation completes
-              lastAIMessage.remove()
-            }
-          })
-        }, 300) // Wait 300ms after turning green before scaling down
-      }
-    }, 200) // Slightly after the slide-up animation starts
-    
-    // Keep old AI responses visible - don't hide them when new message is sent
-    // setHiddenMessageIds(prev => {
-    //   const newSet = new Set(prev)
-    //   // Add all AI message IDs to the hidden set
-    //   messages.forEach(msg => {
-    //     if (msg.type === 'ai') {
-    //       newSet.add(msg.id)
-    //     }
-    //   })
-    //   return newSet
-    // })
     
 
     // Show AI loading state immediately with user message
+
     setIsLoading(true)
     setLoadingState('working')
     setFooterState('working') // Show working state in footer
+
     
     // Create AI message container immediately
     const aiMessageContainer = {
@@ -433,7 +539,6 @@ function App() {
         const aiResponseText = "All done! I've completed the analysis and here are the results you requested. Hello how are you? My name is billy bob and I'm an AI and I love life and living every day to the fullest."
         
         // Hide the user message when AI response actually starts
-        setHiddenMessageIds(prev => new Set([...prev, userMessageId]))
         
         // Start streaming the response
         streamAIResponse(aiResponseText)
@@ -474,23 +579,17 @@ function App() {
   }, [isToolbarExpanded])
 
   return (
-    <div className={`chat-container ${isToolbarExpanded ? 'toolbar-expanded' : ''} ${isContentVisible ? 'content-visible' : ''}`}>
+    <div className={`chat-container ${isToolbarExpanded ? 'toolbar-expanded' : ''} ${isContentVisible ? 'content-visible' : ''}`} ref={chatHUDRef}>
       {/* Chat Scrim - backing layer */}
       <div className="chat-scrim"></div>
       
       {/* Close Button Container */}
-      {isContentVisible && (
-        <div className="close-button-container">
-          <button className="close-button" onClick={() => {
-            // Animate backing layer to 20px height and 200px width before hiding content
-            const chatContainer = document.querySelector('.chat-container')
-
-          }}>
-            ×
-          </button>
-        </div>
-      )}
-      
+      <div className="close-button-container">
+        <button className="close-button"  onClick={closeChat}>
+          ×
+        </button>
+      </div>
+    
       {/* Hidden transcript container - contains full chat history */}
       {/* 
       <div className="transcript-container">
@@ -558,62 +657,6 @@ function App() {
             key={`hud-${message.id}`}
             data-message-id={message.id}
             className={`message ${message.type}-message`}
-            style={{
-              opacity: hiddenMessageIds.has(message.id) ? 0 : 1,
-              transition: 'opacity 0.5s ease'
-            }}
-            ref={(el) => {
-              // Animate user messages that are newly added
-              if (el && message.type === 'user' && message.id === lastUserMessageId && !el.dataset.animated) {
-                // Mark this element as animated to prevent re-animation
-                el.dataset.animated = 'true'
-                
-                // Get the input field position to start animation from there
-                const inputField = inputRef.current
-                let startX = 0
-                let startY = 0
-                
-                if (inputField) {
-                  const inputRect = inputField.getBoundingClientRect()
-                  const messageRect = el.getBoundingClientRect()
-                  
-                  // Calculate the center of the input field relative to the message position
-                  startX = (inputRect.left + inputRect.width / 2) - (messageRect.left + messageRect.width / 2)
-                  startY = (inputRect.top + inputRect.height / 2) - (messageRect.top + messageRect.height / 2)
-                }
-                
-                // Set initial state immediately
-                el.style.transform = `translate(${startX}px, ${startY}px)`
-                el.style.opacity = '0'
-                
-                // Find the message-content element and set initial width
-                const messageContent = el.querySelector('.message-content')
-                if (messageContent) {
-                  messageContent.style.width = '100%'
-                  messageContent.style.transition = 'none'
-                }
-                
-                // Animate to final state
-                requestAnimationFrame(() => {
-                  gsap.to(el, {
-                    x: 0,
-                    y: 0,
-                    opacity: 1,
-                    duration: 0.8,
-                    ease: "elastic.out(1,1.5)"
-                  })
-                  
-                  // Animate the message-content width to natural size
-                  if (messageContent) {
-                    gsap.to(messageContent, {
-                      width: 'auto',
-                      duration: 0.6,
-                      ease: "elastic.out(1,5)"
-                    })
-                  }
-                })
-              }
-            }}
           >
             <div className="message-content">
               <div className="message-text">

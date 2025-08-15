@@ -21,16 +21,16 @@ body {
   position: absolute;
   left: 50%;
   transform: translateX(-50%) translateY(48px);
-  height: 200px;
   opacity: 1;
   background: rgba(242, 241, 245, 0.8);
-  backdrop-filter: blur(40px);
+  backdrop-filter: blur(20px);
   z-index: -1;
   padding: 48px;
   bottom: 0;
   border-radius: 72px;
   box-sizing: content-box;
-  width: 500px
+  min-width: 200px;
+  filter: blur(40px);
 }
 
 /* Chat container */
@@ -162,6 +162,12 @@ body {
   text-align: right;
 }
 
+/* Ensure hidden user messages stay hidden */
+.user-message.user-message-hidden {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
 .ai-message .message-timestamp {
   text-align: left;
 }
@@ -267,17 +273,16 @@ body {
 /* Close Button Container */
 .close-button-container {
   position: absolute;
-  bottom: calc(var(--backing-layer-height, 0px) + 8px);
   left: 0;
+  top:0;
   right: 0;
   height: 16px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   z-index: 20;
-  opacity: 0;
   transition: opacity 0.2s ease;
-  display: none;
+  display:none;
 }
 
 /* Show close button container when hovering over chat container */
