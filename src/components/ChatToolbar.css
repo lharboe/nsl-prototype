@@ -1,0 +1,102 @@
+/* Chat Toolbar */
+.chat-toolbar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) scale(var(--toolbar-scale, 0.3));
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  z-index: 10;
+  padding: 8px 16px;
+  border-radius: 50px;
+  background: white;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.chat-toolbar.expanded {
+  --toolbar-scale: 1;
+  background: transparent;
+  box-shadow: none;
+  bottom: 60px;
+}
+
+.chat-toolbar.collapsed {
+  --toolbar-scale: 0.3;
+  background: white;
+  bottom: 28px;
+  box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.12);
+}
+
+.toolbar-item {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.item-label {
+  transition: opacity 0.3s ease;
+}
+
+/* Colored backgrounds for first three items when collapsed */
+.chat-toolbar.collapsed .toolbar-item:nth-child(1) {
+}
+
+.chat-toolbar.collapsed .toolbar-item:nth-child(2) {
+  background: #FFBE3F;
+}
+
+.chat-toolbar.collapsed .toolbar-item:nth-child(3) {
+  background: #5873F6;
+}
+
+.chat-toolbar.collapsed .toolbar-item:nth-child(4) {
+  background: #16B18C;
+}
+
+.chat-toolbar.collapsed .toolbar-item:nth-child(5) {
+}
+
+/* Item label opacity control */
+.chat-toolbar.collapsed .item-label {
+  opacity: 0;
+}
+
+.chat-toolbar.expanded .item-label {
+  opacity: 1;
+}
+
+/* All items have white backgrounds when expanded */
+.chat-toolbar.expanded .toolbar-item {
+  background: white !important;
+  box-shadow: none;
+}
+
+.chat-toolbar.collapsed .toolbar-item {
+  box-shadow: none;
+}
+
+.toolbar-item:hover {
+  transform: translateY(-2px);
+}
+
+/* Messages container opacity when toolbar is expanded */
+.chat-container.toolbar-expanded .transcript-container {
+  opacity: 0.2;
+  transition: opacity 0.3s ease;
+}
+
+.chat-container.toolbar-expanded .chat-hud-container {
+  opacity: 0.2;
+  transition: opacity 0.3s ease;
+}
+

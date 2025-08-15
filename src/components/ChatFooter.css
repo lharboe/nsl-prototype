@@ -1,0 +1,132 @@
+/* Chat footer - shows loading state and completion actions */
+.chat-footer {
+  display: flex;
+  justify-content: flex-start;
+  gap: 4px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  margin-left: -8px;
+  opacity: 0; /* Start invisible - GSAP will animate this */
+}
+
+/* Footer state borders */
+.chat-footer.working {
+  opacity: 1; /* Show with blue border */
+  border-color: #3b82f6; /* Blue border for working state */
+}
+
+.chat-footer.idle {
+  opacity: 1; /* Show with green border */
+  border-color: #10b981; /* Green border for idle/completed state */
+}
+
+/* Loading indicator scaling based on footer state */
+.loading-indicator {
+  height: 16px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0);
+  color: rgba(0,0,0,0.4);
+  line-height: 16px;
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 4px 8px 4px 8px;
+  box-sizing: content-box;
+  align-items: center;
+  gap: 8px;
+  /* GSAP handles all animations now */
+}
+
+/* Loading spinner */
+.loading-spinner {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  animation: spin 0.5s linear infinite;
+  opacity: 0.6;
+  /* Gradient border */
+  background: conic-gradient(
+    from 90deg,
+    rgba(22, 26, 34, 0) 0deg,
+    rgba(22, 26, 34, 1) 360deg
+  );
+
+  /* Make only the border area visible */
+  -webkit-mask: 
+    radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px));
+  -webkit-mask-composite: destination-in;
+  mask: 
+    radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px));
+  mask-composite: intersect;
+  /* GSAP handles all animations now */
+}
+
+/* Completion checkmark */
+.completion-checkmark {
+  width: 20px;
+  height: 20px;
+  color: rgba(0,0,0,0.5);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: bold;
+  animation: checkmarkAppear 0.4s ease-out;
+  /* GSAP handles all animations now */
+}
+
+/* Completion actions */
+.completion-actions {
+  display: flex;
+  gap: 4px;
+}
+
+/* Action pills */
+.action-pill {
+  height: 16px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0);
+  color: rgba(0,0,0,0.4);
+  line-height: 16px;
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 4px 8px 4px 8px;
+  box-sizing: content-box;
+  align-items: center;
+  gap: 4px;
+}
+
+.action-pill:hover, .loading-indicator:hover {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+/* Loading text */
+.loading-text {
+  font-size: 1rem;
+  color: rgba(0,0,0,0.4);
+  /* GSAP handles all animations now */
+}
+
+/* Chat footer idle state text */
+.chat-footer.idle .loading-text {
+  color: rgba(0,0,0,0.5);
+  font-size: 13px;
+}
+
+/* Animations */
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}

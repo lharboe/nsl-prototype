@@ -1,76 +1,20 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
+import ChatFooter from './components/ChatFooter'
+import ControlPanel from './components/ControlPanel'
+import ChatToolbar from './components/ChatToolbar'
 import './App.css'
 
 gsap.registerPlugin(useGSAP)
 
-const ChatFooter = ({ state }) => {
-  const actionButtonsRef = useRef(null)
 
-  // Animate pills when entering idle
-  useGSAP(
-    () => {
-      if (state !== 'idle' || !actionButtonsRef.current) return
-
-      // target only the pills inside this footer instance
-      const pills = gsap.utils.toArray('.action-pill')
-
-      // ensure a clean starting point (avoid relying on arbitrary timeouts)
-      gsap.set(pills, { opacity: 0, y: 8 })
-
-      gsap.to(pills, {
-        opacity: 1,
-        y: 0,
-        duration: 0.8,
-        ease: 'circ.out',
-        stagger: 0.15
-      })
-    },
-    {
-      scope: actionButtonsRef,
-      dependencies: [state],
-      revertOnUpdate: true // auto-clean if state flips again
-    }
-  )
-
-  if (state === 'hidden') return null
-
-  return (
-    <div className={`chat-footer ${state}`}>
-      <div className="loading-indicator">
-        {state === 'idle' ? (
-          <>
-            <div className="completion-checkmark">✓</div>
-            <span className="loading-text">Worked for 2s</span>
-          </>
-        ) : (
-          <>
-            <div className="loading-spinner"></div>
-            <span className="loading-text">Working…</span>
-          </>
-        )}
-      </div>
-
-      {/* Action buttons only show when idle */}
-      {state === 'idle' && (
-        <div className="completion-actions" ref={actionButtonsRef}>
-          <button className="action-pill">Undo This</button>
-          <button className="action-pill">Like</button>
-          <button className="action-pill">Dislike</button>
-        </div>
-      )}
-    </div>
-  )
-}
 
 function App() {
   const [messages, setMessages] = useState([])
   const [inputValue, setInputValue] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
-  const [loadingState, setLoadingState] = useState('working') // 'working', 'completed'
   const [streamingMessage, setStreamingMessage] = useState(null)
-  const [isToolbarExpanded, setIsToolbarExpanded] = useState(true)
+  const [isToolbarExpanded, setIsToolbarExpanded] = useState(false)
   const [isContentVisible, setIsContentVisible] = useState(false)
   const [lastUserMessageId, setLastUserMessageId] = useState(null)
   const [footerState, setFooterState] = useState('hidden') // 'hidden', 'working', 'idle'
@@ -81,6 +25,29 @@ function App() {
   // Animation timeline refs
   const tlScrimToUser = useRef(null)
   const tlToolbarBounce = useRef(null)
+
+    // Animate toolbar in on page load
+    useEffect(() => {
+      // Small delay to ensure component is fully mounted
+      const timer = setTimeout(() => {
+        setIsToolbarExpanded(true)
+      }, 100)
+      
+      return () => clearTimeout(timer)
+    }, [])
+
+
+
+  // Loading state management callbacks
+  const handleLoadingStart = useCallback(() => {
+    // Disable input when loading starts
+   
+  }, [])
+
+  const handleLoadingComplete = useCallback(() => {
+    // Re-enable input when loading completes
+   
+  }, [])
 
   // dynamic targets for scrim tween
 // dynamic targets resolved at play-time
@@ -143,9 +110,23 @@ useGSAP(
     const startX = (inpRect.left + inpRect.width / 2) - (msgRect.left + msgRect.width / 2)
     const startY = (inpRect.top + inpRect.height / 2) - (msgRect.top + msgRect.height / 2)
 
+    const finalHeight = msgRect.height
+
+
     // Prime first frame to match your old behavior
     const messageContent = el.querySelector('.message-content')
+      // Set initial state immediately
+      el.style.transform = `translate(${startX}px, ${startY}px)`
+      el.style.opacity = '0'
+      el.style.height = '0'
 
+      // If this element was hidden to avoid FOUC, remove the class now
+      if (el.classList.contains('pre-animate')) {
+        el.classList.remove('pre-animate')
+        // Force a reflow to lock the starting styles before building the timeline
+        // eslint-disable-next-line no-unused-expressions
+        el.offsetHeight
+      }
     
     if (messageContent) {
       messageContent.style.width = '100%'
@@ -171,18 +152,20 @@ const tl = gsap.timeline()
 tl.to(scrimEl, {
   height: targetHeight,
   width: targetWidth,
-  duration: 0.8,
+  duration: footerState === 'hidden' ? 1.2 : 0.8,  // Faster when closed
   opacity: 1,
-  ease: 'elastic.out(2,0.9)'
-}, 1)
+  ease: footerState === 'hidden' ? 'elastic.out(1,0.9)' : 'elastic.out(1,1.5)',  // Different ease
+    onStart: () => setFooterState('working') // Show working state when animation starts
 
-// 2) Message enter (unchanged)
-tl.fromTo(el, {x: startX, y: startY, opacity: 0}, {
+}, footerState === 'hidden' ? 0 : 0)
+
+tl.to(el ,{
   x: 0,
   y: 0,
+  height: finalHeight,
   opacity: 1,
   duration: 0.8,
-  ease: 'elastic.out(1,1.5)'
+  ease: 'elastic.out(1,1.5)',
 }, 0)
 
 if (messageContent) {
@@ -194,33 +177,54 @@ if (messageContent) {
   }, 0)
 }
 
-// 4) NEW: old AI messages exit, staggered, in the same timeline
-const oldAIs = gsap.utils.toArray(
-  scope.querySelectorAll('.message.ai-message:not(.streaming)')
+
+const oldMessages = gsap.utils.toArray(
+  scope.querySelectorAll('.message:not(.streaming):not([data-message-id="' + lastUserMessageId + '"])')
 )
 
-// If you need to exclude a specific AI (e.g., the very last one you’ll handle elsewhere),
-// filter here, e.g. by dataset or a class you set.
-if (oldAIs.length) {
-  tl.fromTo(
-    oldAIs,
-    { y: 50, autoAlpha: 1 },
+if (oldMessages.length) {
+  tl.to(
+    oldMessages,
     {
-      y: -50,
       autoAlpha: 0,
-      duration: 0.8,                // match user message duration
-      ease: 'elastic.out(1,1.5)',   // match user message ease
-      stagger: 0.1,                 // slight cascade
-      onComplete: function () {
-        // const el = this.targets()[0]
-        // if (el && el.parentNode) {
-        //   el.parentNode.removeChild(el)
-        // }
-      }
+      filter: 'blur(10px)',
+      duration: 0.6,
+      ease: 'power2.out'
     },
     0 // start at the same time as the message/scrim
   )
 }
+
+
+
+
+// 4) NEW: old AI messages exit, staggered, in the same timeline
+// const oldAIs = gsap.utils.toArray(
+//   scope.querySelectorAll('.message.ai-message:not(.streaming)')
+// )
+
+// // If you need to exclude a specific AI (e.g., the very last one you’ll handle elsewhere),
+// // filter here, e.g. by dataset or a class you set.
+// if (oldAIs.length) {
+//   tl.fromTo(
+//     oldAIs,
+//     { y: 50, autoAlpha: 1 },
+//     {
+//       y: -50,
+//       autoAlpha: 1,
+//       duration: 0.8,                // match user message duration
+//       ease: 'elastic.out(1,1.5)',   // match user message ease
+//       stagger: 0.1,                 // slight cascade
+//       onComplete: function () {
+//         // const el = this.targets()[0]
+//         // if (el && el.parentNode) {
+//         //   el.parentNode.removeChild(el)
+//         // }
+//       }
+//     },
+//     0 // start at the same time as the message/scrim
+//   )
+// }
 
   },
   { scope: chatHUDRef, dependencies: [lastUserMessageId] }
@@ -268,6 +272,10 @@ const closeChat = contextSafe(() => {
     setIsToolbarExpanded(false)
     // If you hide the HUD content on close:
     setIsContentVisible(false)
+    // Re-enable input when chat is closed
+    if (inputRef.current) {
+      inputRef.current.disabled = false
+    }
   })
 })
 
@@ -401,29 +409,15 @@ const closeChat = contextSafe(() => {
           setStreamingMessage(null)
           
           // Now set loading state to completed since streaming is finished
-          setLoadingState('completed')
+          setFooterState('idle')
 
           const scope = chatHUDRef.current
           console.log('scope', scope)
 
-          if (scope && lastUserMessageId) {
-            const allUserMessages = scope.querySelectorAll('.user-message')
-            console.log('Found user messages to fade out:', allUserMessages.length)
-            allUserMessages.forEach((userEl, index) => {
-              console.log(`Fading out user message ${index}:`, userEl)
-              // Add a class to mark as hidden and use GSAP for smooth animation
-              userEl.classList.add('user-message-hidden')
-              gsap.to(userEl, {
-                autoAlpha: 0,
-                duration: 0.5,
-                ease: 'power1.out',
-                onComplete: () => console.log(`User message ${index} fade out complete`)
-              })
-            })
-          }
+  
           
           // Set footer to idle state when streaming is completely finished
-          setFooterState('idle')
+          // setFooterState('idle') - REMOVED: This was too early!
         }, 1000) // Small delay to allow smooth transition
         
         // Clean up ResizeObserver when streaming completes
@@ -489,19 +483,7 @@ const closeChat = contextSafe(() => {
     // Set the last user message ID for animation
     setLastUserMessageId(userMessage.id)
     
-    // Show content when user sends message
-    // setIsContentVisible(true)
-    
-    // Animate backing layer height and width when showing content
-    setTimeout(() => {
-      const chatContainer = document.querySelector('.chat-container')
-      if (chatContainer) {
-        // Reset to full height and width after content becomes visible
-        chatContainer.style.setProperty('--backing-layer-height', '100vh')
-        chatContainer.style.setProperty('--backing-layer-width', '500px')
-      }
-    }, 100) // Small delay to ensure content is visible first
-    
+
     // Hide toolbar when user sends message
     setIsToolbarExpanded(false)
     
@@ -509,15 +491,10 @@ const closeChat = contextSafe(() => {
     const userMessageId = userMessage.id
     
 
-
     
-    
-
     // Show AI loading state immediately with user message
 
-    setIsLoading(true)
-    setLoadingState('working')
-    setFooterState('working') // Show working state in footer
+    // Footer state will be set to 'working' when the user message animation starts
 
     
     // Create AI message container immediately
@@ -544,10 +521,7 @@ const closeChat = contextSafe(() => {
         streamAIResponse(aiResponseText)
         
         // Don't set loading state to completed yet - keep it working until streaming finishes
-        // setLoadingState('completed')
-        
-        // Footer stays 'working' during streaming - will change to 'idle' when streaming completes
-        // setFooterState('idle') - REMOVED: This was too early!
+        // setLoadingState('completed') - REMOVED: Consolidated into footer state
       }, 1000) // 1 second delay after loading appears
       
     }, 2500) // 2.5 second delay before starting the 1 second countdown
@@ -579,9 +553,13 @@ const closeChat = contextSafe(() => {
   }, [isToolbarExpanded])
 
   return (
-    <div className={`chat-container ${isToolbarExpanded ? 'toolbar-expanded' : ''} ${isContentVisible ? 'content-visible' : ''}`} ref={chatHUDRef}>
-      {/* Chat Scrim - backing layer */}
-      <div className="chat-scrim"></div>
+    <>
+      {/* Control Panel */}
+      <ControlPanel />
+      
+      <div className={`chat-container ${isToolbarExpanded ? 'toolbar-expanded' : ''} ${isContentVisible ? 'content-visible' : ''}`} ref={chatHUDRef}>
+        {/* Chat Scrim - backing layer */}
+        <div className="chat-scrim"></div>
       
       {/* Close Button Container */}
       <div className="close-button-container">
@@ -656,7 +634,7 @@ const closeChat = contextSafe(() => {
           <div
             key={`hud-${message.id}`}
             data-message-id={message.id}
-            className={`message ${message.type}-message`}
+            className={`message ${message.type}-message ${message.id === lastUserMessageId && message.type === 'user' ? 'pre-animate' : ''}`}
           >
             <div className="message-content">
               <div className="message-text">
@@ -721,60 +699,17 @@ const closeChat = contextSafe(() => {
         {/* Chat footer - shows loading state and completion actions */}
         <ChatFooter 
           state={footerState} 
+          onLoadingStart={handleLoadingStart}
+          onLoadingComplete={handleLoadingComplete}
+          onHide={closeChat}
         />
       </div>
       
       {/* Chat Toolbar */}
-      <div 
-        className={`chat-toolbar ${isToolbarExpanded ? 'expanded' : 'collapsed'}`} 
-        onClick={() => {
-          const newExpandedState = !isToolbarExpanded
-          setIsToolbarExpanded(newExpandedState)
-          
-          // GSAP bounce animation when expanding
-          if (newExpandedState) {
-            const toolbarItems = document.querySelectorAll('.toolbar-item')
-            const tl = gsap.timeline()
-            
-            // Create staggered bounce for each item with bounce then settle in arc
-            toolbarItems.forEach((item, index) => {
-              const totalItems = toolbarItems.length
-              const normalizedIndex = index / (totalItems - 1)
-              
-              // Bounce height
-              const bounceHeight = 25
-              const y = -bounceHeight * (1 - Math.pow(2 * normalizedIndex - 1, 2)) - 20
-              
-              // Final arc position (subtle)
-              const arcHeight = 8
-              const finalY = -arcHeight * (1 - Math.pow(2 * normalizedIndex - 1, 2))
-              
-              tl.to(item, 0.02, {
-                transformOrigin: "50% 100%",
-                scaleY: 1,
-                yoyo: true,
-                repeat: 1
-              }, index * 0.05)
-              .to(item, 0.15, {
-                y: y, // Bounce in arc
-                ease: "circ.out",
-                yoyo: true,
-                repeat: 1
-              }, index * 0.05)
-              .to(item, 0.2, {
-                y: finalY, // Settle in subtle arc
-                ease: "power2.out"
-              }, index * 0.05 + 0.3) // Start after bounce completes
-            })
-          }
-        }}
-      >
-        <div className="toolbar-item"><span className="item-label">🎨</span></div>
-        <div className="toolbar-item"><span className="item-label">✏️</span></div>
-        <div className="toolbar-item"><span className="item-label">🔍</span></div>
-        <div className="toolbar-item"><span className="item-label">💾</span></div>
-        <div className="toolbar-item"><span className="item-label">⚙️</span></div>
-      </div>
+      <ChatToolbar 
+        isToolbarExpanded={isToolbarExpanded}
+        setIsToolbarExpanded={setIsToolbarExpanded}
+      />
       
       <form onSubmit={handleSubmit} className="input-form">
         <div className="input-container">
@@ -790,7 +725,6 @@ const closeChat = contextSafe(() => {
           <button 
             type="submit" 
             className="send-button"
-            disabled={!inputValue.trim() || isLoading}
           >
             <svg width="12" height="14" viewBox="0 0 12 14" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M11.5412 6.04805C11.8334 5.70276 11.8112 5.19641 11.5039 4.87764L11.4387 4.81612L6.5637 0.691116C6.23792 0.415461 5.76008 0.415461 5.4343 0.691116L0.559304 4.81612C0.190985 5.12783 0.145078 5.67969 0.456765 6.04805C0.76848 6.41637 1.32034 6.46228 1.6887 6.15059L5.12522 3.24287V12.9834C5.12522 13.4659 5.51646 13.8571 5.999 13.8571C6.48156 13.8571 6.87278 13.4659 6.87278 12.9834V3.24287L10.3093 6.15059L10.3811 6.20479C10.7463 6.45496 11.2491 6.39325 11.5412 6.04805Z" fill="white" />
@@ -798,7 +732,8 @@ const closeChat = contextSafe(() => {
           </button>
         </div>
       </form>
-    </div>
+      </div>
+    </>
   )
 }
 

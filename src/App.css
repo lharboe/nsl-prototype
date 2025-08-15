@@ -12,8 +12,18 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-color: #535353;
-  background-image: url("https://images.unsplash.com/photo-1754597302822-4b96f3442d3f?q=80&w=2340&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D");
-    min-height: 100vh;
+  background-image: url("https://images.unsplash.com/photo-1639338932629-7adc6ec7883e?q=80&w=2340&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D");
+  background-size: cover;
+  min-height: 100vh;
+}
+
+/* CSS Variables for scrim properties */
+:root {
+  --scrim-filter-blur: 40px;
+  --scrim-backdrop-filter-blur: 20px;
+  --scrim-corner-radius: 72px;
+  --scrim-padding: 48px;
+  --scrim-opacity: 0.8;
 }
 
 /* Chat container backing layer */
@@ -22,15 +32,15 @@ body {
   left: 50%;
   transform: translateX(-50%) translateY(48px);
   opacity: 1;
-  background: rgba(242, 241, 245, 0.8);
-  backdrop-filter: blur(20px);
+  background: rgba(242, 241, 245, var(--scrim-opacity, 0.8));
+  backdrop-filter: blur(var(--scrim-backdrop-filter-blur, 20px));
   z-index: -1;
-  padding: 48px;
+  padding: var(--scrim-padding, 48px);
   bottom: 0;
-  border-radius: 72px;
+  border-radius: var(--scrim-corner-radius, 72px);
   box-sizing: content-box;
   min-width: 200px;
-  filter: blur(40px);
+  filter: blur(var(--scrim-filter-blur, 40px));
 }
 
 /* Chat container */
@@ -84,6 +94,7 @@ body {
   margin-bottom: 0rem;
   /* animation: messageSlideIn 0.3s ease-out; */
 }
+
 
 .user-message {
   justify-content: flex-end;
@@ -172,103 +183,7 @@ body {
   text-align: left;
 }
 
-/* AI Loading state */
 
-
-/* Loading indicator scaling based on footer state */
-/* .chat-footer.working .loading-indicator {
-  transform: scale(1);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.chat-footer.idle .loading-indicator {
-  transform: scale(0.8);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-} */
-
-.loading-spinner {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  animation: spin 0.5s linear infinite;
-  opacity: 0.6;
-  /* Gradient border */
-  background: conic-gradient(
-    from 90deg,
-    rgba(22, 26, 34, 0) 0deg,
-    rgba(22, 26, 34, 1) 360deg
-  );
-
-  /* Make only the border area visible */
-  -webkit-mask: 
-    radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px));
-  -webkit-mask-composite: destination-in;
-  mask: 
-    radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px));
-  mask-composite: intersect;
-  transition: all 0.3s ease;
-}
-
-.completion-checkmark {
-  width: 20px;
-  height: 20px;
-  color: rgba(0,0,0,0.5);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  font-weight: bold;
-  animation: checkmarkAppear 0.4s ease-out;
-  transition: all 0.3s ease;
-}
-
-.completion-actions {
-  display: flex;
-  gap: 4px;
-}
-
-.action-pill {
-  height: 16px;
-  border: none;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0);
-  color: rgba(0,0,0,0.5);
-  line-height: 16px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-  padding: 4px 8px 4px 8px;
-  box-sizing: content-box;
-  align-items: center;
-  gap: 4px;
-  
-  /* Start hidden by default */
-  opacity: 0;
-  transform: translateY(0px);
-}
-
-.action-pill:hover, .loading-indicator:hover {
-  background: rgba(0, 0, 0, 0.08);
-}
-
-.loading-text {
-  font-size: 1rem;
-  color: rgba(0,0,0,0.5);
-  font-weight: 500;
-  transition: all 0.3s ease;
-}
-
-
-.chat-footer.idle .loading-text {
-  color: rgba(0,0,0,0.5);
-    font-size: 13px;
-
-}
 
 /* Close Button Container */
 .close-button-container {
@@ -319,115 +234,7 @@ body {
   transform: scale(0.95);
 }
 
-/* Chat Toolbar */
-.chat-toolbar {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%) scale(var(--toolbar-scale, 0.3));
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  z-index: 10;
-  padding: 8px 16px;
-  border-radius: 50px;
-  background: white;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  display:none;
 
-}
-
-.chat-toolbar.expanded {
-  --toolbar-scale: 1;
-  background: transparent;
-  box-shadow: none;
-  bottom: 60px;
-
-}
-
-
-.chat-toolbar.collapsed {
-  --toolbar-scale: 0.3;
-  background: white;
-  bottom: 28px;
-
-box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.12);
-
-}
-
-.toolbar-item {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
-  transition: all 0.2s ease;
-  user-select: none;
-}
-
-.item-label {
-  transition: opacity 0.3s ease;
-}
-
-/* Colored backgrounds for first three items when collapsed */
-
-.chat-toolbar.collapsed .toolbar-item:nth-child(1) {
-}
-
-
-.chat-toolbar.collapsed .toolbar-item:nth-child(2) {
-  background: #FFBE3F;
-}
-
-.chat-toolbar.collapsed .toolbar-item:nth-child(3) {
-  background: #5873F6;
-}
-
-.chat-toolbar.collapsed .toolbar-item:nth-child(4) {
-  background: #16B18C;
-}
-
-.chat-toolbar.collapsed .toolbar-item:nth-child(5) {
-}
-
-/* Item label opacity control */
-.chat-toolbar.collapsed .item-label {
-  opacity: 0;
-}
-
-.chat-toolbar.expanded .item-label {
-  opacity: 1;
-}
-
-/* All items have white backgrounds when expanded */
-.chat-toolbar.expanded .toolbar-item {
-  background: white !important;
-  box-shadow: none;
-}
-
-.chat-toolbar.collapsed .toolbar-item {
-  box-shadow: none;
-}
-
-.toolbar-item:hover {
-  transform: translateY(-2px);
-}
-
-/* Messages container opacity when toolbar is expanded */
-.chat-container.toolbar-expanded .transcript-container {
-  opacity: 0.2;
-  transition: opacity 0.3s ease;
-}
-
-.chat-container.toolbar-expanded .chat-hud-container {
-  opacity: 0.2;
-  transition: opacity 0.3s ease;
-}
 
 /* Hide backing layer when content is not visible */
 .chat-container:not(.content-visible)::before {
@@ -446,6 +253,7 @@ background: #FFF;
 background: color(display-p3 1 1 1);
 box-shadow: 0 0.5px 2px 0 rgba(0, 0, 0, 0.12), 0 16px 32px 0 rgba(0, 0, 0, 0.12);
 box-shadow: 0 0.5px 2px 0 color(display-p3 0 0 0 / 0.12), 0 16px 32px 0 color(display-p3 0 0 0 / 0.12);
+z-index: 2;
 }
 
 .input-container {
@@ -468,6 +276,7 @@ box-shadow: 0 0.5px 2px 0 color(display-p3 0 0 0 / 0.12), 0 16px 32px 0 color(di
   background: #f1f5f9;
   color: #94a3b8;
   cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .send-button {
@@ -490,6 +299,7 @@ box-shadow: 0 0.5px 2px 0 color(display-p3 0 0 0 / 0.12), 0 16px 32px 0 color(di
 .send-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+  background: #94a3b8;
 }
 
 /* Animations */
@@ -515,33 +325,7 @@ box-shadow: 0 0.5px 2px 0 color(display-p3 0 0 0 / 0.12), 0 16px 32px 0 color(di
   }
 }
 
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
 
-@keyframes completionBounce {
-  0% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.1);
-  }
-  100% {
-    transform: scale(1.05);
-  }
-}
-
-@keyframes checkmarkAppear {
-  from {
-    opacity: 0;
-    transform: scale(0) rotate(-45deg);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-  }
-}
 
 @keyframes wordFadeIn {
   from {
@@ -554,52 +338,6 @@ box-shadow: 0 0.5px 2px 0 color(display-p3 0 0 0 / 0.12), 0 16px 32px 0 color(di
   }
 }
 
-/* Smooth transitions for all interactive elements */
-* {
-  transition: all 0.2s ease;
-}
 
-/* Loading state transitions */
-.loading-indicator {
-height: 16px;
-  border: none;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0);
-  color: rgba(0,0,0,0.5);
-  line-height: 16px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-  padding: 4px 8px 4px 8px;
-  box-sizing: content-box;
-  align-items: center;
-  gap: 8px;
-  transition: all 0.5s ease;
-}
 
-/* Chat footer - shows loading state and completion actions */
-.chat-footer {
-  display: flex;
-  justify-content: flex-start;
-  gap: 4px;
-  margin-bottom: 4px;
-  border-radius: 8px;
-  margin-left: -8px;
-  opacity: 0; /* Start invisible */
-  transition: opacity 2s cubic-bezier(0.4, 0, 0.2, 1), border-color 2s cubic-bezier(0.4, 0, 0.2, 1);
-}
 
-/* Footer state borders */
-.chat-footer.working {
-  opacity: 1; /* Show with blue border */
-  border-color: #3b82f6; /* Blue border for working state */
-}
-
-.chat-footer.idle {
-  opacity: 1; /* Show with green border */
-  border-color: #10b981; /* Green border for idle/completed state */
-}
