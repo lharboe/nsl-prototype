@@ -99,8 +99,16 @@ transition: all 0.3s cubic-bezier(0.7, 0.9, 0.4, 1);
   transition: height 0.3s ease;
 }
 
-.message-content {
+.ai-message .message-content {
+  width: 100%;
+}
+
+
+.user-message .message-content {
   max-width: 90%;
+}
+
+.message-content {
   position: relative;
   transition: all 0.3s ease, height 0.3s ease;
 }
@@ -165,27 +173,24 @@ transition: all 0.3s cubic-bezier(0.7, 0.9, 0.4, 1);
 }
 
 /* AI Loading state */
-.ai-loading {
-  display: flex;
-  justify-content: flex-start;
-  margin-bottom: 4px;
-}
-
 .loading-indicator {
   display: flex;
   align-items: center;
   gap: 8px;
-  transition: all 0.2s ease;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   transform: scale(1);
   transform-origin: left center;
 }
 
-.loading-indicator.working {
-  animation: loadingPulse 2s ease-in-out infinite;
+/* Loading indicator scaling based on footer state */
+.chat-footer.working .loading-indicator {
+  transform: scale(1);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.loading-indicator.completed {
- transform: scale(0.8);
+.chat-footer.idle .loading-indicator {
+  transform: scale(0.8);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .loading-spinner {
@@ -233,18 +238,19 @@ transition: all 0.3s cubic-bezier(0.7, 0.9, 0.4, 1);
 .action-pill {
   height: 16px;
   border: none;
-  border-radius: 8px;
+  border-radius: 12px;
   background: rgba(0, 0, 0, 0);
-  color: #333;
-  font-size: 11px;
+  color: rgba(0,0,0,0.5);
+  line-height: 16px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
   white-space: nowrap;
-  padding: 4px 8px 4px 6px;
+  padding: 4px 8px 4px 8px;
+  box-sizing: content-box;;
 align-items: center;
 gap: 4px;
 }
@@ -260,7 +266,7 @@ gap: 4px;
   transition: color 0.3s ease;
 }
 
-.loading-indicator.completed .loading-text {
+.chat-footer.idle .loading-text {
   color: rgba(0,0,0,0.5);
 }
 
@@ -555,10 +561,27 @@ box-shadow: 0 0.5px 2px 0 color(display-p3 0 0 0 / 0.12), 0 16px 32px 0 color(di
 }
 
 /* Loading state transitions */
-.ai-loading {
-  transition: all 0.3s ease;
-}
-
 .loading-indicator {
   transition: all 0.5s ease;
+}
+
+/* Chat footer - shows loading state and completion actions */
+.chat-footer {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  opacity: 0; /* Start invisible */
+  transition: opacity 2s cubic-bezier(0.4, 0, 0.2, 1), border-color 2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Footer state borders */
+.chat-footer.working {
+  opacity: 1; /* Show with blue border */
+  border-color: #3b82f6; /* Blue border for working state */
+}
+
+.chat-footer.idle {
+  opacity: 1; /* Show with green border */
+  border-color: #10b981; /* Green border for idle/completed state */
 }

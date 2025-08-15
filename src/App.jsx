@@ -2,17 +2,49 @@ import { useState, useRef, useEffect } from 'react'
 import { gsap } from 'gsap'
 import './App.css'
 
+// ChatFooter component with three states
+const ChatFooter = ({ state }) => {
+  if (state === 'hidden') return null
+  
+  return (
+    <div className={`chat-footer ${state}`}>
+      <div className="loading-indicator">
+        {state === 'idle' ? (
+          <>
+            <div className="completion-checkmark">✓</div>
+            <span className="loading-text">Worked for 2s</span>
+          </>
+        ) : (
+          <>
+            <div className="loading-spinner"></div>
+            <span className="loading-text">Working…</span>
+          </>
+        )}
+      </div>
+      
+      {/* Action buttons only show when idle */}
+      {state === 'idle' && (
+        <div className="completion-actions">
+          <button className="action-pill">Undo This</button>
+          <button className="action-pill">Like</button>
+          <button className="action-pill">Dislike</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function App() {
   const [messages, setMessages] = useState([])
   const [inputValue, setInputValue] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [loadingState, setLoadingState] = useState('working') // 'working', 'completed'
-  const [workStartTime, setWorkStartTime] = useState(null)
   const [streamingMessage, setStreamingMessage] = useState(null)
   const [hiddenMessageIds, setHiddenMessageIds] = useState(new Set())
   const [isToolbarExpanded, setIsToolbarExpanded] = useState(true)
   const [isContentVisible, setIsContentVisible] = useState(false)
   const [lastUserMessageId, setLastUserMessageId] = useState(null)
+  const [footerState, setFooterState] = useState('hidden') // 'hidden', 'working', 'idle'
   const messagesEndRef = useRef(null)
   const inputRef = useRef(null)
 
@@ -292,13 +324,11 @@ function App() {
         }
       }
     }, 100) // Small delay to ensure DOM is updated
-    
 
-
-    // Show AI loading state
+    // Show AI loading state immediately with user message
     setIsLoading(true)
     setLoadingState('working')
-    setWorkStartTime(Date.now())
+    setFooterState('working') // Show working state in footer
     
     // Create AI message container immediately
     const aiMessageContainer = {
@@ -310,7 +340,7 @@ function App() {
     }
     setStreamingMessage(aiMessageContainer)
     
-    // Set backing layer to match user message height when loading starts
+    // Set backing layer to match user message height immediately
     const chatContainer = document.querySelector('.chat-container')
     if (chatContainer) {
       const userMessageElement = document.querySelector(`[data-message-id="${userMessage.id}"]`)
@@ -320,20 +350,29 @@ function App() {
       }
       chatContainer.style.setProperty('--backing-layer-opacity', '1')
     }
-    
-    // Simulate AI response after 2 seconds
+
+    // Simulate AI response after 3.5 seconds (2.5s + 1s delay)
     setTimeout(() => {
-      // Hide the specific user message when loading completes and AI starts responding
-      setHiddenMessageIds(prev => new Set([...prev, userMessageId]))
+      // Don't hide user message yet - wait until AI response actually starts
       
-      const aiResponseText = "All done! I've completed the analysis and here are the results you requested. Hello how are you? My name is billy bob and I'm an AI and I love life and living every day to the fullest."
+      // Add 1 second delay after loading appears before starting the response
+      setTimeout(() => {
+        const aiResponseText = "All done! I've completed the analysis and here are the results you requested. Hello how are you? My name is billy bob and I'm an AI and I love life and living every day to the fullest."
+        
+        // Hide the user message when AI response actually starts
+        setHiddenMessageIds(prev => new Set([...prev, userMessageId]))
+        
+        // Start streaming the response
+        streamAIResponse(aiResponseText)
+        
+        // Don't set loading state to completed yet - keep it working until streaming finishes
+        // setLoadingState('completed')
+        
+        // Set footer to idle state when streaming completes
+        setFooterState('idle')
+      }, 1000) // 1 second delay after loading appears
       
-      // Start streaming the response
-      streamAIResponse(aiResponseText)
-      
-      // Don't set loading state to completed yet - keep it working until streaming finishes
-      // setLoadingState('completed')
-    }, 2000)
+    }, 2500) // 2.5 second delay before starting the 1 second countdown
   }
 
   const handleKeyPress = (e) => {
@@ -456,19 +495,53 @@ function App() {
             }}
             ref={(el) => {
               // Animate user messages that are newly added
-              if (el && message.type === 'user' && message.id === lastUserMessageId) {
+              if (el && message.type === 'user' && message.id === lastUserMessageId && !el.dataset.animated) {
+                // Mark this element as animated to prevent re-animation
+                el.dataset.animated = 'true'
+                
+                // Get the input field position to start animation from there
+                const inputField = inputRef.current
+                let startX = 0
+                let startY = 0
+                
+                if (inputField) {
+                  const inputRect = inputField.getBoundingClientRect()
+                  const messageRect = el.getBoundingClientRect()
+                  
+                  // Calculate the center of the input field relative to the message position
+                  startX = (inputRect.left + inputRect.width / 2) - (messageRect.left + messageRect.width / 2)
+                  startY = (inputRect.top + inputRect.height / 2) - (messageRect.top + messageRect.height / 2)
+                }
+                
                 // Set initial state immediately
-                el.style.transform = 'translateY(100vh)'
+                el.style.transform = `translate(${startX}px, ${startY}px)`
                 el.style.opacity = '0'
+                
+                // Find the message-content element and set initial width
+                const messageContent = el.querySelector('.message-content')
+                if (messageContent) {
+                  messageContent.style.width = '100%'
+                  messageContent.style.transition = 'none'
+                }
                 
                 // Animate to final state
                 requestAnimationFrame(() => {
                   gsap.to(el, {
+                    x: 0,
                     y: 0,
                     opacity: 1,
-                    duration: 0.6,
-                    ease: "power2.out"
+                    duration: 0.8,
+                    ease: "elastic.out(1,1.5)"
                   })
+                  
+                  // Animate the message-content width to natural size
+                  if (messageContent) {
+                    gsap.to(messageContent, {
+                      width: 'auto',
+                      duration: 0.6,
+                      ease: "elastic.out(1,5)"
+                    })
+                  }
                 })
               }
             }}
@@ -533,33 +606,10 @@ function App() {
           </div>
         )}
         
-        {/* Loading indicator in HUD */}
-        {(isLoading || loadingState === 'completed') && (
-          <div className="ai-loading">
-            <div className={`loading-indicator ${loadingState === 'completed' ? 'completed' : 'working'}`}>
-              {loadingState === 'completed' ? (
-                <>
-                  <div className="completion-checkmark">✓</div>
-                  <span className="loading-text">Worked for 2s</span>
-                </>
-              ) : (
-                <>
-                  <div className="loading-spinner"></div>
-                  <span className="loading-text">Working…</span>
-                </>
-              )}
-            </div>
-            
-            {/* Action buttons only show when completed */}
-            {loadingState === 'completed' && (
-              <div className="completion-actions">
-                <button className="action-pill">Undo This</button>
-                <button className="action-pill">Like</button>
-                <button className="action-pill">Dislike</button>
-              </div>
-            )}
-          </div>
-        )}
+        {/* Chat footer - shows loading state and completion actions */}
+        <ChatFooter 
+          state={footerState} 
+        />
       </div>
       
       {/* Chat Toolbar */}
