@@ -4,6 +4,29 @@ import './App.css'
 
 // ChatFooter component with three states
 const ChatFooter = ({ state }) => {
+  const actionButtonsRef = useRef(null)
+  
+  useEffect(() => {
+    if (state === 'idle' && actionButtonsRef.current) {
+      // Small delay to ensure buttons are fully rendered
+      setTimeout(() => {
+        // Get all action pills
+        const actionPills = actionButtonsRef.current.querySelectorAll('.action-pill')
+        
+        if (actionPills.length > 0) {
+          // Animate buttons from hidden state to visible
+          gsap.to(actionPills, {
+            opacity: 1,
+            y: 0,
+            duration: 0.8,
+            ease: "circ.out",
+            stagger: 0.15
+          })
+        }
+      }, 100)
+    }
+  }, [state])
+  
   if (state === 'hidden') return null
   
   return (
@@ -24,7 +47,7 @@ const ChatFooter = ({ state }) => {
       
       {/* Action buttons only show when idle */}
       {state === 'idle' && (
-        <div className="completion-actions">
+        <div className="completion-actions" ref={actionButtonsRef}>
           <button className="action-pill">Undo This</button>
           <button className="action-pill">Like</button>
           <button className="action-pill">Dislike</button>
@@ -56,26 +79,16 @@ function App() {
     scrollToBottom()
   }, [messages, streamingMessage])
 
-  // Get the most recent user and AI messages for the HUD
+  // Get recent messages for the HUD - show more conversation history
   const getRecentMessages = () => {
     const recentMessages = []
     
-    // Get the most recent user message
-    const userMessages = messages.filter(msg => msg.type === 'user')
-    if (userMessages.length > 0) {
-      const lastUserMessage = userMessages[userMessages.length - 1]
-      recentMessages.push(lastUserMessage)
-      
-      // Only show AI message if it's newer than the last user message
-      const aiMessages = messages.filter(msg => msg.type === 'ai')
-      if (aiMessages.length > 0) {
-        const lastAIMessage = aiMessages[aiMessages.length - 1]
-        // Only show AI message if it came after the last user message
-        if (lastAIMessage.timestamp > lastUserMessage.timestamp) {
-          recentMessages.push(lastAIMessage)
-        }
-      }
-    }
+    // Get all messages, but limit to last 6 to keep HUD manageable
+    const allMessages = [...messages]
+    const lastMessages = allMessages.slice(-6)
+    
+    // Add the last few messages to show conversation flow
+    recentMessages.push(...lastMessages)
     
     return recentMessages
   }
@@ -149,20 +162,22 @@ function App() {
                     
                     console.log('ResizeObserver:', { currentHeight, lastHeight, willAnimate: currentHeight !== lastHeight })
                     
-                    // Animate message-content height when message-text height changes
                     if (currentHeight !== lastHeight && messageContentElement) {
-                      // Animate the message-content height smoothly
-                      gsap.to(messageContentElement, {
-                        height: currentHeight,
-                        duration: 0.2,
-                        ease: "power2.out"
-                      })
-                      
-                      // Update backing layer height to match the new height
-                      const chatContainer = document.querySelector('.chat-container')
-                      if (chatContainer) {
-                        chatContainer.style.setProperty('--backing-layer-height', `${currentHeight + 104}px`)
-                      }
+                        // Animate both elements simultaneously using a timeline
+                        const chatScrim = document.querySelector('.chat-scrim')
+                        if (chatScrim) {
+                          const tl = gsap.timeline()
+                          tl.to(messageContentElement, {
+                            height: currentHeight,
+                            duration: 0.2,
+                            ease: "power2.out"
+                          })
+                          .to(chatScrim, {
+                            height: currentHeight + 104,
+                            duration: 0.2,
+                            ease: "power2.out"
+                          }, "<") // Start at the same time as the first animation
+                        }
                       
                       lastHeight = currentHeight
                     }
@@ -193,6 +208,9 @@ function App() {
           
           // Now set loading state to completed since streaming is finished
           setLoadingState('completed')
+          
+          // Set footer to idle state when streaming is completely finished
+          setFooterState('idle')
         }, 1000) // Small delay to allow smooth transition
         
         // Clean up ResizeObserver when streaming completes
@@ -281,49 +299,115 @@ function App() {
     setTimeout(() => {
       const userMessageElement = document.querySelector(`[data-message-id="${userMessage.id}"]`)
       if (userMessageElement) {
-        const userResizeObserver = new ResizeObserver((entries) => {
-          for (const entry of entries) {
-            const newHeight = entry.contentRect.height
-            // Update backing layer height to match user message height
-            const chatContainer = document.querySelector('.chat-container')
-            if (chatContainer) {
-              chatContainer.style.setProperty('--backing-layer-height', `${newHeight + 104}px`)
-            }
-          }
-        })
-        userResizeObserver.observe(userMessageElement)
-        
-        // Clean up user message ResizeObserver when AI starts responding
-        setTimeout(() => {
-          userResizeObserver.disconnect()
-        }, 2000) // Clean up after 2s when AI starts
+        // Animate chat-scrim to match user message height
+        const chatScrim = document.querySelector('.chat-scrim')
+        if (chatScrim) {
+          const userHeight = userMessageElement.offsetHeight
+          gsap.to(chatScrim, {
+            height: userHeight + 104,
+            duration: 0.8, // Match user message animation duration
+            ease: "elastic.out(1,1.5)", // Match user message animation ease
+          })
+        }
       }
     }, 50) // Small delay to ensure DOM is updated
     
-    // Hide all previous AI response messages when a new user message is sent
-    setHiddenMessageIds(prev => {
-      const newSet = new Set(prev)
-      // Add all AI message IDs to the hidden set
-      messages.forEach(msg => {
-        if (msg.type === 'ai') {
-          newSet.add(msg.id)
+    // Animate old AI responses up to make room for new user message
+    const oldAIMessages = document.querySelectorAll('.message.ai-message:not([data-message-id="' + userMessage.id + '"]):not(.streaming)')
+    oldAIMessages.forEach((aiMessage, index) => {
+      // Move the old AI message from 50px down to normal position
+      gsap.fromTo(aiMessage, {
+        y: 50
+      }, {
+        y: -50,
+        opacity: 0,
+        duration: 0.8, // Match user message animation duration
+        ease: "elastic.out(1,1.5)", // Match user message animation ease
+        delay: index * 0.1, // Stagger the animation slightly
+        onComplete: () => {
+          // Remove the div after animation completes, with comprehensive safety checks
+          try {
+            if (aiMessage && 
+                aiMessage.parentNode && 
+                aiMessage.parentNode.contains(aiMessage) && 
+                document.body.contains(aiMessage)) {
+              aiMessage.remove()
+            }
+          } catch (error) {
+            console.warn('Could not remove AI message:', error)
+          }
         }
       })
-      return newSet
+      
+      // // Turn the message-content background green
+      // const messageContent = aiMessage.querySelector('.message-content')
+      // if (messageContent) {
+      //   gsap.to(messageContent, {
+      //     backgroundColor: '#10b981', // Green color
+      //     color: 'white',
+      //     duration: 0.8, // Match user message animation duration
+      //     ease: "elastic.out(1,1.5)", // Match user message animation ease
+      //     delay: index * 0.1
+      //   })
+      // }
     })
     
-    // First adjustment: Set backing layer height to user message height
+    // Scale down and remove the last AI message
     setTimeout(() => {
-      const userMessageElement = document.querySelector(`[data-message-id="${userMessage.id}"]`)
-      if (userMessageElement) {
-        const userHeight = userMessageElement.offsetHeight
-        const chatContainer = document.querySelector('.chat-container')
-        if (chatContainer) {
-          chatContainer.style.setProperty('--backing-layer-height', `${userHeight + 104}px`)
-          console.log(`First adjustment - User message height: ${userHeight}px + 104px = ${userHeight + 104}px`)
+      const lastAIMessage = document.querySelector('.message.ai-message:last-of-type')
+      console.log('Found last AI message:', lastAIMessage)
+      if (lastAIMessage) {
+        console.log('Starting green animation on:', lastAIMessage)
+        // First turn the last AI message green to indicate completion
+        gsap.to(lastAIMessage, {
+          backgroundColor: '#10b981', // Green color
+          color: 'white',
+          duration: 0.3,
+          ease: "power2.out",
+          overwrite: true // Override any existing animations
+        })
+        
+        // Also animate the message-content inside to ensure it changes
+        const messageContent = lastAIMessage.querySelector('.message-content')
+        if (messageContent) {
+          console.log('Animating message-content to green')
+          gsap.to(messageContent, {
+            backgroundColor: '#10b981',
+            color: 'white',
+            duration: 0.3,
+            ease: "power2.out",
+            overwrite: true
+          })
         }
+        
+        // Then scale down and fade out after a brief delay
+        setTimeout(() => {
+          gsap.to(lastAIMessage, {
+            scale: 0.8,
+            opacity: 0,
+            duration: 0.4,
+            ease: "power2.out",
+            onComplete: () => {
+              // Remove the element from DOM after animation completes
+              lastAIMessage.remove()
+            }
+          })
+        }, 300) // Wait 300ms after turning green before scaling down
       }
-    }, 100) // Small delay to ensure DOM is updated
+    }, 200) // Slightly after the slide-up animation starts
+    
+    // Keep old AI responses visible - don't hide them when new message is sent
+    // setHiddenMessageIds(prev => {
+    //   const newSet = new Set(prev)
+    //   // Add all AI message IDs to the hidden set
+    //   messages.forEach(msg => {
+    //     if (msg.type === 'ai') {
+    //       newSet.add(msg.id)
+    //     }
+    //   })
+    //   return newSet
+    // })
+    
 
     // Show AI loading state immediately with user message
     setIsLoading(true)
@@ -340,17 +424,6 @@ function App() {
     }
     setStreamingMessage(aiMessageContainer)
     
-    // Set backing layer to match user message height immediately
-    const chatContainer = document.querySelector('.chat-container')
-    if (chatContainer) {
-      const userMessageElement = document.querySelector(`[data-message-id="${userMessage.id}"]`)
-      if (userMessageElement) {
-        const userHeight = userMessageElement.offsetHeight
-        chatContainer.style.setProperty('--backing-layer-height', `${userHeight + 104}px`)
-      }
-      chatContainer.style.setProperty('--backing-layer-opacity', '1')
-    }
-
     // Simulate AI response after 3.5 seconds (2.5s + 1s delay)
     setTimeout(() => {
       // Don't hide user message yet - wait until AI response actually starts
@@ -368,8 +441,8 @@ function App() {
         // Don't set loading state to completed yet - keep it working until streaming finishes
         // setLoadingState('completed')
         
-        // Set footer to idle state when streaming completes
-        setFooterState('idle')
+        // Footer stays 'working' during streaming - will change to 'idle' when streaming completes
+        // setFooterState('idle') - REMOVED: This was too early!
       }, 1000) // 1 second delay after loading appears
       
     }, 2500) // 2.5 second delay before starting the 1 second countdown
@@ -402,20 +475,16 @@ function App() {
 
   return (
     <div className={`chat-container ${isToolbarExpanded ? 'toolbar-expanded' : ''} ${isContentVisible ? 'content-visible' : ''}`}>
+      {/* Chat Scrim - backing layer */}
+      <div className="chat-scrim"></div>
+      
       {/* Close Button Container */}
       {isContentVisible && (
         <div className="close-button-container">
           <button className="close-button" onClick={() => {
             // Animate backing layer to 20px height and 200px width before hiding content
             const chatContainer = document.querySelector('.chat-container')
-            if (chatContainer) {
-              chatContainer.style.setProperty('--backing-layer-height', '20px')
-              chatContainer.style.setProperty('--backing-layer-width', '200px')
-              // Wait for animation to complete, then hide content
-              setTimeout(() => {
-                setIsContentVisible(false)
-              }, 300) // Match the CSS transition duration
-            }
+
           }}>
             ×
           </button>
